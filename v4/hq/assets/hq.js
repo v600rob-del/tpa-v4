@@ -2,6 +2,7 @@
  * The five transport connections accept versioned JSON *data*, never scripts.
  * No supplier/feed logic, motion algorithms, Admin controls or external URLs.
  */
+try{if(new URLSearchParams(location.search).get('cream')==='1')document.documentElement.classList.add('cream');}catch(_){}   // 4.117.0 preview
 (()=>{'use strict';
 const IDS=Object.freeze(['stops','air','sea','rail','bus','road','stations','busstations']);   // 4.52.0: stations and their live boards; 4.53.0: bus stops (first, so they sit under the buses); 4.54.0: bus stations
 const SOCKETS=Object.freeze(Object.fromEntries(IDS.map(id=>[id,Object.freeze({id,contractVersion:'1.0',type:'data-only',path:'/api/v4/components/'+id})])));

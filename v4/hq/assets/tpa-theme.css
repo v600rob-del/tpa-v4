@@ -11,6 +11,10 @@
 :root{--bg:#05080e;--panel:#0a111c;--panel-2:#0e1826;--line:#1c2a3b;--line-2:#2a3c52;--soft:#8597ad;--white:#edf3f9;
   --amber:#ffb21e;--amber-dim:#c98a12;--teal:#2fc7b5;--cyan:#52cdf1;--orange:#ffad65;--green:#3fd39a;--accent:#ffb21e;
   --tpa-glass:rgba(8,13,22,.90);--tpa-r:7px;--tpa-sign:'TPA Sign','TPA Sans',Inter,system-ui,sans-serif}
+/* 4.117.0 (Rob 29 Nov 05:41): cream menu and boxes instead of dark blue. Preview: ?cream=1 (hq.js adds html.cream). */
+html.cream{--bg:#efe7d2;--panel:#f6efdd;--panel-2:#ece3cc;--line:#d6caad;--line-2:#c2b48f;--soft:#6e604a;--white:#231c12;
+  --amber:#a8650a;--amber-dim:#8a5208;--teal:#11786c;--cyan:#1c6f8f;--orange:#a85a16;--green:#1c7f55;--accent:#a8650a;
+  --tpa-glass:rgba(246,239,221,.95)}
 body{font-family:'TPA Sans',Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',Arial,sans-serif;font-feature-settings:'lnum' 1}
 
 /* ---- side menu ---- */
