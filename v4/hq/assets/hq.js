@@ -42,7 +42,8 @@ const PHOTOS_ON=!KIDS&&new URLSearchParams(location.search).get('photos')!=='0',
 // small 'up right now' list"): the air engine (0.14.0) tags emergency, historic and display, rare and military planes. PREVIEW
 // ONLY with ?spotlight=1 (main page and /planes): a coloured ring round each, an "Interesting" filter, a line in the plane's
 // box and an "Up right now" list in the menu. Normal visitors see no change until Rob says so.
-const SPOT_ON=!KIDS&&new URLSearchParams(location.search).get('spotlight')==='1';
+// 4.124.0 (Rob 3 Dec 13:37 "spot on"; 13:39 chose "Both"): normal for everyone now; ?spotlight=0 switches it off.
+const SPOT_ON=!KIDS&&new URLSearchParams(location.search).get('spotlight')!=='0';
 const SPOT_GROUPS=['emergency','historic','rare','military'];
 const SPOT_WORDS={emergency:'Emergency',historic:'Historic and display',rare:'Rare visitor',military:'Military'};
 function busPlate(e,d){
@@ -1175,7 +1176,8 @@ const TRAIL2=TRAILS&&new URLSearchParams(location.search).get('trail')!=='1';   
 // minutes"). PREVIEW ONLY with ?track=1: the box asks for the plane's full track (air 0.15.0: FlyItalyADSB's own track, a
 // point every few seconds, with heights) and the trail is drawn in colours by height, as ADS-B Exchange does (orange low,
 // through yellow, green and blue, to purple at 40,000 ft; grey on the ground), with a small key on the map.
-const TRACK_ON=TRAILS&&new URLSearchParams(location.search).get('track')==='1';
+// 4.124.0 (Rob 3 Dec 13:37-13:39): normal for everyone now; ?track=0 = the old amber trail from our own reports.
+const TRACK_ON=TRAILS&&new URLSearchParams(location.search).get('track')!=='0';
 function altColour(ft){
   if(ft==null)return '#9a9a9a';if(ft<=50)return '#7d7d7d';
   const S=[[0,20],[2000,20],[10000,140],[40000,300]];let h=300;
@@ -3125,7 +3127,7 @@ function buildWelcome(w,tip,credits){
     lines:["Watch the UK's aircraft on the move: airliners, military jets, helicopters, light aircraft and more. Free for everyone, always: no adverts, no subscriptions."],
     sections:[{heading:'What to expect',items:['Every aircraft is drawn from live ADS-B reports, placed as accurately as the data allows.',
       'Click any aircraft for its type, operator, height, speed and route; More details has the flight data it sends.',
-      'A trail shows where the selected aircraft has been in the last 10 minutes.',
+      'A trail shows where the selected aircraft has been in the last 30 minutes, coloured by its height (see the key); a dashed part means it was not heard there.',
       'Use the filters to show just military, non-military or emergency aircraft.']}],
     smallPrint:(Array.isArray(w.smallPrint)?w.smallPrint:[]).map(t=>typeof t==='string'&&t.startsWith('Built from open data')?
       'Built from open data: FlyItalyADSB, ADSB.lol, Virtual Radar Server standing data and OpenStreetMap. Full details under Data sources & credits.':
