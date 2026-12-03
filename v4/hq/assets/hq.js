@@ -503,7 +503,9 @@ function inBox(lon,lat,b){return lat>=b.south&&lat<=b.north&&lon>=b.west&&lon<=b
 function eggClick(){const t=Date.now();eggClicks=eggClicks.filter(x=>t-x<3000);eggClicks.push(t);
   if(eggClicks.length>=5){eggClicks=[];setWorldPlanes(!WORLD_PLANES);}}
 // 4.92.0: the way a turning plane points now (its reported heading plus the turn so far); others: as reported
-function headingNow(e,now){const p=e.position,m=state.live[e.component]?e.motion:null;if(p?.headingDeg==null)return null;
+function headingNow(e,now){const p=e.position,m=state.live[e.component]?e.motion:null;
+  if(planeReplay(e)){const q=planeAt(keyOf(e),now-PLANE_DELAY_MS);if(q&&q.hd!=null)return Math.round(q.hd*10)/10;}   // 4.127.0
+  if(p?.headingDeg==null)return null;
   if(!m||m.mode!=='heading'||!m.turn||!m.turnS)return p.headingDeg;
   const t=Math.max(0,Math.min((now-Date.parse(e.observedAt))/1000,m.turnS,m.maxSeconds));
   return Math.round(((p.headingDeg+m.turn*t)%360+360)%360*10)/10;}
@@ -529,6 +531,9 @@ function turnShortWay(pin,deg,e){if(deg==null||!Number.isFinite(deg))return deg;
   if(pin.rot==null||REDUCED){pin.rot=deg;pin.rotTarget=deg;return deg;}
   const want=pin.rot+((((deg-pin.rot)%360)+540)%360-180);
   pin.rotTarget=want;pin.rotRate=e&&(e.variant==null||SLOW_KINDS.has(e.variant))?TURN_SLOW:TURN_FAST;
+  // 4.127.0: a replayed plane's heading comes from its smooth path once a second: spread each change over that second, as
+  // its position glides, so the icon turns steadily with the plane instead of in little flicks
+  if(planeReplay(e))pin.rotRate=Math.max(2,Math.abs(want-pin.rot)/(GLIDE_MS/1000));
   if(Math.abs(want-pin.rot)<=0.5){pin.rot=want;return want;}
   if(!TURNING.has(pin)){TURNING.add(pin);pin.rotAt=performance.now();}
   if(!turnRaf)turnRaf=requestAnimationFrame(turnFrame);
@@ -1012,9 +1017,77 @@ function noteServerTime(h,sent,got){const s=Number(h);if(!(s>1e12)||got<sent)ret
   const best=[...CLOCK.samples].sort((a,b)=>a[0]-b[0]).slice(0,5).map(x=>x[1]).sort((a,b)=>a-b);CLOCK.off=best[best.length>>1];}
 function serverNow(){return (CLOCK.off===null?Date.now():performance.now()+CLOCK.off)+(Number(window.TPA_HQ_TEST_SERVER_SHIFT)||0);}   // (the shift: tests only, to imitate time passing on the server)
 window.TPA_HQ_CLOCK=()=>({offsetMs:Math.round(serverNow()-Date.now()),samples:CLOCK.samples.length});
+// 4.127.0 PLANE REPLAY (Rob 3 Dec 16:43: "you have my permission to redo planes, however you see fit ... Please just mend
+// planes"). Planes had grown about ten separate rules (carry on straight, curve by a turn rate, glide to each new report at
+// up to 40% extra speed for up to 20 s, fade over 8 km, turn icons at a flyable rate...). With a real position only every
+// 15-20 s they fought each other: a guessed curve, then the next report dragged the plane back and swung its icon round
+// (16:28-16:32: Typhoon WTN10 and Cessna G-AXSW "spinning on the spot", then "went backwards"). One design replaces them:
+// each plane is drawn PLANE_DELAY_MS behind live, along a smooth curve through its own real reports (each report's
+// position, speed and heading), so the map never has to guess and never has to correct: no spins, no reversing, no
+// freezing. The icon points along the curve. Only beyond its newest report (a plane missed a round or two) is it carried
+// on straight, for at most PLANE_AHEAD_S, and if a late report then lands somewhere else the difference is eased away over
+// PLANE_FIX_MS. Before its first report (just opened, or a plane new to the map) it is carried in along its heading, so
+// it is moving from the first second. ?planemove=0 = the old rules.
+const PLANE_REPLAY=new URLSearchParams(location.search).get('planemove')!=='0';
+const PLANE_DELAY_MS=25000,PLANE_AHEAD_S=40,PLANE_BACK_S=40,PLANE_BREAK_MS=90000,PLANE_KEEP_MS=180000,PLANE_FIX_MS=2500;
+const PTRACK=new Map();   // 'air:<id>' -> {pts:[{t,lon,lat,vx,vy,hd}], fix}
+function planeReplay(e){   // a real aircraft (the engine names its kind, or it flies faster than 60 m/s), as isPlane (4.42.0)
+  return PLANE_REPLAY&&!!e&&e.component==='air'&&!!state.live.air&&!!e.position&&(!!e.variant||(e.motion?.speedMps>60));}
+function planeReport(e){   // remembers each new report of a plane (from every frame)
+  const k=keyOf(e),t=Date.parse(e.observedAt),p=e.position;if(!Number.isFinite(t)||!p)return;
+  let tr=PTRACK.get(k);if(!tr){tr={pts:[],fix:null};PTRACK.set(k,tr);}
+  const P=tr.pts,last=P[P.length-1];if(last&&t<=last.t)return;
+  const m=e.motion,v=m&&validNum(m.speedMps)?m.speedMps:null,h=p.headingDeg;   // its own speed (also on a landing path)
+  const q={t,lon:p.lon,lat:p.lat,hd:h,vx:v!=null&&h!=null?v*Math.sin(h*Math.PI/180):null,vy:v!=null&&h!=null?v*Math.cos(h*Math.PI/180):null};
+  const T=serverNow()-PLANE_DELAY_MS,was=last&&T>last.t?planeAt(k,T):null;   // drawn beyond its newest report: ease the difference
+  if(last&&t-last.t>PLANE_BREAK_MS)P.length=0;   // not heard for a long while: a fresh start, never a long curve across
+  // a report that could not be flown to from the last one (ground-station (MLAT) glitches: live 3 Dec 17:4x, helicopter
+  // G-PACO "moved" 87 km in 21 s) is never slid to: the plane starts afresh and fades in at its new place
+  else if(last){const gap=Math.max(1,(t-last.t)/1000),far=Math.hypot((p.lon-last.lon)*111195*Math.cos(p.lat*Math.PI/180),(p.lat-last.lat)*111195);
+    const fast=Math.max(v||0,Math.hypot(last.vx||0,last.vy||0));
+    if(far/gap>Math.max(400,2.5*fast)&&far>2000){P.length=0;tr.fix=null;tr.hop=true;}}
+  P.push(q);while(P.length>2&&P[1].t<t-PLANE_KEEP_MS)P.shift();
+  if(last&&P.length===1){tr.fix=null;tr.hop=true;}   // started afresh: it fades in at its new place
+  if(was&&P.length>1){const now=planeAt(k,T,true);
+    if(now){const dm=Math.hypot((was.lon-now.lon)*111195*Math.cos(now.lat*Math.PI/180),(was.lat-now.lat)*111195);
+      if(dm>3000){tr.fix=null;tr.hop=true;}   // far out (a long silence): it fades in at its real place, never a long slide
+      else tr.fix={dlon:was.lon-now.lon,dlat:was.lat-now.lat,t0:performance.now()};}}
+  if(PTRACK.size>6000)for(const [kk,v2] of PTRACK)if(v2.pts[v2.pts.length-1].t<t-PLANE_KEEP_MS)PTRACK.delete(kk);}
+function planeAt(k,T,noFix){   // where plane k is drawn at clock time T: {lon,lat,hd,est}
+  const tr=PTRACK.get(k),P=tr&&tr.pts;if(!P||!P.length)return null;
+  const R=111195,c=Math.cos(P[0].lat*Math.PI/180)||1e-6,ll=(o,dx,dy)=>({lon:o.lon+dx/(R*c),lat:o.lat+dy/R});
+  const deg=(dx,dy,fb)=>Math.hypot(dx,dy)>1e-6?((Math.atan2(dx,dy)*180/Math.PI)+360)%360:fb;
+  let out;const n=P.length;
+  if(T<=P[0].t||T>=P[n-1].t){   // before the first report (carried in) or after the newest (carried on), straight
+    const a=T<=P[0].t?P[0]:P[n-1],s=Math.max(-PLANE_BACK_S,Math.min(PLANE_AHEAD_S,(T-a.t)/1000));
+    let vx=a.vx,vy=a.vy;
+    // beyond the newest report with no speed of its own: on at the speed between its last two; before the first report it is
+    // only carried in when its own speed is known (worked out later from the next report, it would jump back - live check 17:5x)
+    if(vx==null&&n>=2&&a===P[n-1]){const b=P[n-2],dt=(a.t-b.t)/1000||1;vx=(a.lon-b.lon)*R*c/dt;vy=(a.lat-b.lat)*R/dt;}
+    vx=vx||0;vy=vy||0;out={...ll(a,vx*s,vy*s),hd:deg(vx,vy,a.hd)};
+  }else{   // between two reports: a smooth curve (cubic Hermite) through both, leaving and arriving at each one's own speed and heading
+    let i=0;while(i<n-2&&P[i+1].t<=T)i++;
+    const a=P[i],b=P[i+1],dt=(b.t-a.t)/1000,u=(T-a.t)/(b.t-a.t),bx=(b.lon-a.lon)*R*c,by=(b.lat-a.lat)*R,chord=Math.hypot(bx,by);
+    const tan=(q,j)=>{   // a report's direction of travel in metres per segment; its own speed and heading when believable
+      let x=q.vx,y=q.vy;
+      if(x!=null){const mag=Math.hypot(x,y)*dt;if(chord<1||mag>2.2*chord||mag<0.3*chord||(x*bx+y*by)<-0.5*Math.hypot(x,y)*chord)x=null;else{x*=dt;y*=dt;}}
+      if(x==null){const p0=P[Math.max(0,j-1)],p1=P[Math.min(n-1,j+1)],d=(p1.t-p0.t)/1000||dt;
+        x=(p1.lon-p0.lon)*R*c/d*dt;y=(p1.lat-p0.lat)*R/d*dt;}
+      return [x,y];};
+    const [m0x,m0y]=chord<1?[0,0]:tan(a,i),[m1x,m1y]=chord<1?[0,0]:tan(b,i+1);
+    const u2=u*u,u3=u2*u,h10=u3-2*u2+u,h01=-2*u3+3*u2,h11=u3-u2;
+    const x=h10*m0x+h01*bx+h11*m1x,y=h10*m0y+h01*by+h11*m1y;
+    const dx=(3*u2-4*u+1)*m0x+(6*u-6*u2)*bx+(3*u2-2*u)*m1x,dy=(3*u2-4*u+1)*m0y+(6*u-6*u2)*by+(3*u2-2*u)*m1y;
+    out={...ll(a,x,y),hd:deg(dx,dy,u<0.5?a.hd:b.hd)};}
+  if(!noFix&&tr.fix){const f=(performance.now()-tr.fix.t0)/PLANE_FIX_MS;
+    if(f>=1)tr.fix=null;else{const r=1-f*f*(3-2*f);out.lon+=tr.fix.dlon*r;out.lat+=tr.fix.dlat*r;}}
+  out.est=true;return out;}
+window.TPA_HQ_PLANE_AT=(id,T)=>{T=T??serverNow()-PLANE_DELAY_MS;const q=planeAt('air:'+id,T);return q&&{...q,T};};   // tests
+window.TPA_HQ_PLANE_REPLAY={on:PLANE_REPLAY,delayMs:PLANE_DELAY_MS};
 function estimate(e,now){
   const p=e.position,m=state.live[e.component]?e.motion:null;
   if(!p)return null;
+  if(planeReplay(e)){const q=planeAt(keyOf(e),now-PLANE_DELAY_MS);if(q)return q;}   // 4.127.0
   // 4.2.0 "timed": be at each point at its own clock time (the engine replays a real journey).
   if(m&&m.mode==='timed'){
     const T=m.times,P=m.pts;if(now<=T[0])return {lon:P[0][0],lat:P[0][1],est:true};
@@ -1073,6 +1146,7 @@ function timedJump(k,m,now){
 }
 function whereNow(e,now){
   const k=keyOf(e),target=estimate(e,now);if(!target)return null;
+  if(planeReplay(e)){blends.delete(k);const tr=PTRACK.get(k);if(tr&&tr.hop){tr.hop=false;return {...target,hop:true};}return target;}   // 4.127.0: planes are never corrected - they follow their reports
   if(e.motion&&e.motion.mode==='timed'&&state.live[e.component]&&timedJump(k,e.motion,now)&&!REDUCED){blends.delete(k);return {...target,est:true,hop:true,jump:true};}
   const b=blends.get(k);
   if(b){
@@ -1093,6 +1167,7 @@ function whereNow(e,now){
 function noteNewFrame(f,now,fresh){
   // A vehicle already on screen goes from where it is shown to its new position (4.1.9: naturally).
   for(const e of f.entities){const k=keyOf(e),was=shown.get(k);if(!was||!e.position)continue;
+    if(planeReplay(e))continue;   // 4.127.0: planes follow their own reports (planeAt), nothing to correct
     const next=estimate(e,now);if(!next||(Math.abs(next.lon-was.lon)<=1e-6&&Math.abs(next.lat-was.lat)<=1e-6))continue;
     // not being drawn (or just back): no corrections against frozen spots - apply directly, fading in if far
     if(fresh||notDrawing()){const [fx,fy]=metresXY(was,next);if(Math.hypot(fx,fy)>20&&!REDUCED)blends.set(k,{hop:true,t0:now});else blends.delete(k);continue;}
@@ -1148,6 +1223,7 @@ function infoText(e,est){
   if(e.motion&&e.motion.mode==='timed')return 'Approx position from its last report at '+seen+(e.quality==='stale'&&!finishedTrain(e)?' · checking for its latest update':'');
   // 4.77.0 (owner 18 Nov 03:59: "same rule for planes and trains"): every carried-on position reads "Approx position from its last report at ..."
   if(state.frames[e.component]?.scheduled&&e.quality==='estimated')return 'Timetable position · not live';   // 4.25.0
+  if(planeReplay(e))return 'Shown along its reported path, about '+Math.round(PLANE_DELAY_MS/1000)+' s behind live · last report at '+seen+(e.quality==='stale'?' · checking for its latest update':'');   // 4.127.0
   if(est)return 'Approx position from its last report at '+seen+(e.quality==='stale'&&!finishedTrain(e)?' · checking for its latest update':'');
   return (e.quality==='observed'?'Reported position at ':'Last reported at ')+seen+(e.quality==='stale'&&!finishedTrain(e)?' · checking for its latest update':'');
 }
@@ -2770,6 +2846,7 @@ async function getComponent(id){
     const cov=raw&&raw.covered&&[raw.covered.w,raw.covered.s,raw.covered.e,raw.covered.n].every(validNum)?raw.covered:null;
     fetchedBox[id]=box?{...(cov?{w:cov.w,s:cov.s,e:cov.e,n:cov.n}:box),complete:!f.notice}:null;
     if(state.live[id])schedulePoll(id,f.pollMs);
+    if(id==='air'&&PLANE_REPLAY&&state.live.air)for(const e of f.entities)if(e.position)planeReport(e);   // 4.127.0
     noteNewFrame(f,serverNow(),freshStart[id]);freshStart[id]=false;
     // Once a new manifest has removed a component, ignore late responses.
     if(state.status[id]==='not_installed'||state.parked[id])return;
@@ -3154,7 +3231,7 @@ function buildWelcome(w,tip,credits){
   // 4.96.1 (Rob 19 Nov 15:04: "the plane start screen should only mention planes")
   if(PLANES&&w)w={...w,title:'Welcome to TPA Planes',subtitle:'Live aircraft over the UK',
     lines:["Watch the UK's aircraft on the move: airliners, military jets, helicopters, light aircraft and more. Free for everyone, always: no adverts, no subscriptions."],
-    sections:[{heading:'What to expect',items:['Every aircraft is drawn from live ADS-B reports, placed as accurately as the data allows.',
+    sections:[{heading:'What to expect',items:['Every aircraft is drawn from live ADS-B reports, along its real path, about 25 seconds behind live.',
       'Click any aircraft for its type, operator, height, speed and route; More details has the flight data it sends.',
       'A trail shows where the selected aircraft has been in the last 30 minutes, coloured by its height (see the key); a dashed part means it was not heard there.',
       'Use the filters to show just military, non-military or emergency aircraft.']}],
