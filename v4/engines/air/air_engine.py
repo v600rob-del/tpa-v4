@@ -39,7 +39,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.13.2'
+ENGINE_VERSION = '0.14.0'
 COMPONENT = 'air'
 CONTRACT = '1.0'
 ADSBLOL_POINT = 'https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}'
@@ -474,7 +474,7 @@ def parse(payload: dict, fetched: float) -> list[dict]:
         gs = finite(a.get('gs'))   # ground speed, knots
         speed = round(gs * 0.514444, 1) if gs is not None and 0 < gs < 1000 else None
         flags = int(finite(a.get('dbFlags')) or 0)
-        out.append({'hex': hexid, 'lat': round(lat, 5), 'lon': round(lon, 5), 'speed': speed,
+        row = {'hex': hexid, 'lat': round(lat, 5), 'lon': round(lon, 5), 'speed': speed,
                     'heading': round(heading % 360, 1) if heading is not None else None,
                     'flight': callsign(a.get('flight')), 'reg': clean(a.get('r'), 12), 'type': clean(a.get('t'), 8),
                     'ground': alt == 'ground', 'alt': int(alt) if finite(alt) is not None else None,
@@ -496,7 +496,9 @@ def parse(payload: dict, fetched: float) -> list[dict]:
                     'mach': finite(a.get('mach')), 'windDir': finite(a.get('wd')), 'windKt': finite(a.get('ws')),
                     'oat': finite(a.get('oat')), 'tat': finite(a.get('tat')), 'navHeading': finite(a.get('nav_heading')),
                     'qnh': finite(a.get('nav_qnh')), 'roll': finite(a.get('roll')), 'altGeom': finite(a.get('alt_geom')),
-                    'navModes': [clean(m, 12) for m in a.get('nav_modes') or [] if isinstance(m, str)][:8]})
+                    'navModes': [clean(m, 12) for m in a.get('nav_modes') or [] if isinstance(m, str)][:8]}
+        spot_mark(row)          # 0.14.0: Spotlight, worked out once per report here (never per visitor)
+        out.append(row)
     return out
 
 
@@ -1306,6 +1308,123 @@ def plane_kind(a) -> tuple:
     return '', 'Not known', ''
 
 
+# 0.14.0 Spotlight (Rob 3 Dec 2026: "pick out and highlight interesting planes, with an 'only interesting ones' filter and a
+# small 'up right now' list ... Tag on the server from callsigns and plane types, keeping processor cost low"). Four groups:
+# emergency (coastguard / rescue, air ambulance, police, and any plane squawking 7500 / 7600 / 7700), historic and display
+# (warbirds and classics, the Red Arrows, display flying), rare visitors (Beluga, the giant Antonovs, oddities) and
+# military. Each plane is tagged once, when its report is read (parse), from what it sends: callsign, type code, squawk,
+# the database's military flag and operator, and the year it was built. Nothing is guessed: no match, no tag.
+SPOT_ORDER = ('emergency', 'historic', 'rare', 'military')
+SPOT_WORDS = {'emergency': 'Emergency', 'historic': 'Historic and display', 'rare': 'Rare visitor', 'military': 'Military'}
+# UK squawks (the CAA's code plan, already in SQUAWK_UK) that say what an emergency-service flight is doing
+SPOT_SERVICE_SQUAWKS = {'0020': 'Air ambulance', '0032': 'Police', '0006': 'British Transport Police'}
+SPOT_SERVICE_WORDS = {'police': 'Police helicopter', 'police-plane': 'Police plane', 'ambulance': 'Air ambulance',
+                      'ambulance-plane': 'Air ambulance plane', 'coastguard': 'Coastguard helicopter',
+                      'coastguard-plane': 'Coastguard plane'}
+# the operator's name in the aircraft database (lower case words): only these plain, unmistakable ones
+SPOT_OPERATORS = (('air ambulance', 'Air ambulance'), ('coastguard', 'Coastguard'), ('police', 'Police'))
+# historic types (ICAO type codes, as the trackers use them; the same codes as the map's top-down shapes)
+SPOT_HISTORIC = {'SPIT': 'Supermarine Spitfire', 'HURI': 'Hawker Hurricane', 'LANC': 'Avro Lancaster', 'DC3': 'Douglas Dakota',
+                 'C47': 'Douglas Dakota', 'P51': 'P-51 Mustang', 'CAT': 'Consolidated Catalina', 'T6': 'North American Harvard',
+                 'HUNT': 'Hawker Hunter', 'JPRO': 'BAC Jet Provost', 'FURY': 'Hawker Sea Fury', 'B17': 'B-17 Flying Fortress',
+                 'B25': 'B-25 Mitchell', 'ME09': 'Messerschmitt Bf 109', 'CORS': 'Vought Corsair', 'P40': 'P-40 Warhawk',
+                 'P47': 'P-47 Thunderbolt', 'DH82': 'De Havilland Tiger Moth', 'DHC1': 'De Havilland Chipmunk',
+                 'VAMP': 'De Havilland Vampire', 'GNAT': 'Folland Gnat', 'DH89': 'De Havilland Dragon Rapide',
+                 'B29': 'B-29 Superfortress', 'MOSQ': 'De Havilland Mosquito'}
+SPOT_OLD_YEAR = 1960            # built this year or before: historic, whatever the type
+# rare visitors: outsize freighters and old or unusual big types seldom seen over the UK
+SPOT_RARE = {'A3ST': 'Airbus Beluga', 'A337': 'Airbus BelugaXL', 'A124': 'Antonov An-124 Ruslan', 'A225': 'Antonov An-225 Mriya',
+             'AN22': 'Antonov An-22', 'AN12': 'Antonov An-12', 'IL76': 'Ilyushin Il-76', 'BLCF': 'Boeing 747 Dreamlifter',
+             'SGUP': 'Aero Spacelines Super Guppy', 'B74S': 'Boeing 747SP', 'DC10': 'McDonnell Douglas DC-10',
+             'IL62': 'Ilyushin Il-62', 'T154': 'Tupolev Tu-154', 'T204': 'Tupolev Tu-204'}
+SPOT_HIGH_FT = 55_000           # higher than airliners and business jets go (U-2, Global Hawk, balloons)
+SPOT_MIL_ORDER = ('mil-fighter', 'mil-tanker', 'mil-transport', 'mil-surveillance', 'mil-tiltrotor', 'mil-helicopter', 'military')
+SPOT_AREA = (49.8, -8.7, 61.0, 2.1)   # south, west, north, east: the UK and its seas, for the "Up right now" list
+SPOT_MAX = 40                   # rows in the list (the counts are always the full ones)
+SPOT_LIST = {'at': None, 'list': [], 'counts': {}}
+
+
+def _type_name(a) -> str:
+    t = (a.get('type') or '').upper()
+    return TYPE_NAMES.get(t) or (a.get('desc') or '').title()
+
+
+def spot_of(a) -> tuple:
+    """0.14.0: (group, why in a few words, order within the group) or ('', '', 0). Cheap: no network, at most one
+    cached database look-up (plane_kind, which the map answer makes anyway)."""
+    t, call, sq = (a.get('type') or '').upper(), (a.get('flight') or '').upper(), a.get('squawk') or ''
+    if sq in EMERGENCY:
+        return 'emergency', 'Squawking ' + sq + ': ' + {'7700': 'general emergency', '7600': 'radio failure',
+                                                         '7500': 'unlawful interference'}[sq], 0
+    kind = plane_kind(a)[0]
+    if kind in SPOT_SERVICE_WORDS:
+        return 'emergency', SPOT_SERVICE_WORDS[kind], 1
+    if sq in SPOT_SERVICE_SQUAWKS and not kind.startswith('ground'):
+        return 'emergency', SPOT_SERVICE_SQUAWKS[sq] + ' (squawking ' + sq + ')', 1
+    op = (a.get('operator') or '').lower()
+    if op and not kind.startswith('ground'):
+        for word, words in SPOT_OPERATORS:
+            if word in op:
+                return 'emergency', words + ' (' + a['operator'][:30] + ')', 2
+    if sq == '7003' or (a.get('military') and len(call) <= 5 and call[:3] == 'RED' and call[3:].isdigit()):
+        return 'historic', 'Red Arrows', 0
+    if t in SPOT_HISTORIC:
+        return 'historic', SPOT_HISTORIC[t], 1
+    if sq == '7004':
+        return 'historic', 'Display or aerobatic flying (squawking 7004)', 2
+    year = a.get('year') or ''
+    if len(year) == 4 and year.isdigit() and 1900 <= int(year) <= SPOT_OLD_YEAR and not kind.startswith('ground'):
+        name = _type_name(a)
+        return 'historic', ('Vintage ' + name if name else 'Vintage aircraft')[:44] + ', built ' + year, 3
+    if t in SPOT_RARE:
+        return 'rare', SPOT_RARE[t], 0
+    if kind == 'balloon':
+        return 'rare', 'Balloon or airship', 1
+    if a.get('category') == 'B7':
+        return 'rare', 'Space vehicle', 1
+    if kind in ('tiltrotor', 'gyroplane'):
+        return 'rare', KIND_WORDS[kind], 2
+    alt = a.get('alt')
+    if not a.get('ground') and isinstance(alt, int) and SPOT_HIGH_FT <= alt <= 90_000:
+        return 'rare', f'Flying very high ({alt:,} ft)', 2
+    if a.get('military') or kind.startswith('mil'):
+        k = kind if kind in SPOT_MIL_ORDER else 'military'
+        name = _type_name(a)
+        return 'military', (KIND_WORDS[k] + (' · ' + name if name else ''))[:60], 1 + SPOT_MIL_ORDER.index(k)
+    return '', '', 0
+
+
+def spot_mark(a) -> None:
+    group, why, rank = spot_of(a)
+    if group:
+        a['spot'], a['spotWhy'], a['spotRank'] = group, why[:60], rank
+
+
+def spotlight(aircraft, fetched: float, now: float) -> tuple:
+    """0.14.0: the "Up right now" list - the interesting planes over the UK and its seas - and the count in each group.
+    Made once per round of reports (a few hundred planes) and shared by every answer until the next round."""
+    if SPOT_LIST['at'] == fetched:
+        return SPOT_LIST['list'], SPOT_LIST['counts']
+    s, w, n, e = SPOT_AREA
+    rows, counts = [], {g: 0 for g in SPOT_ORDER}
+    for a in aircraft:
+        if not a.get('spot') or a.get('private') or now - a['reported'] > a.get('keep', DROP_AFTER):
+            continue
+        if not (s <= a['lat'] <= n and w <= a['lon'] <= e):
+            continue
+        counts[a['spot']] += 1
+        item = {'id': 'air:' + a['hex'], 'label': label_for(a)[:80], 'spot': a['spot'], 'why': a['spotWhy'],
+                'lat': round(a['lat'], 5), 'lon': round(a['lon'], 5)}
+        if a.get('ground'):
+            item['altFt'] = 0
+        elif a.get('alt') is not None and 0 <= a['alt'] <= 90_000:
+            item['altFt'] = int(round(a['alt'] / 100.0) * 100)
+        rows.append((SPOT_ORDER.index(a['spot']), a.get('spotRank', 9), item['label'], item))
+    rows.sort(key=lambda r: r[:3])
+    SPOT_LIST.update(at=fetched, list=[r[3] for r in rows[:SPOT_MAX]], counts=counts)
+    return SPOT_LIST['list'], counts
+
+
 # 0.6.5 (owner 11 Nov 00:42: "Aircraft A20N"): names for the commonest type codes, when the plane sends none
 TYPE_NAMES = {'V22': 'Bell Boeing V-22 Osprey', 'C5M': 'Lockheed C-5M Super Galaxy', 'C5': 'Lockheed C-5 Galaxy',   # 0.11.0
               'A318': 'Airbus A318', 'A319': 'Airbus A319', 'A320': 'Airbus A320', 'A321': 'Airbus A321', 'A19N': 'Airbus A319neo',
@@ -1652,6 +1771,7 @@ def snapshot(view, world=False) -> dict:
         aircraft, fetched, circle, source = STATE['aircraft'], STATE['fetchedAt'], STATE['circle'], STATE['source']
         h, notice = health(now)
         alerts = squawk_alerts(aircraft, now)                               # 0.12.0: always the UK's
+        spots, spot_counts = spotlight(aircraft, fetched, now)               # 0.14.0: always the UK's too
         if mil_view:
             MIL['wantedAt'] = now
             aircraft, fetched = list(MIL['aircraft']), MIL['fetchedAt']
@@ -1683,6 +1803,7 @@ def snapshot(view, world=False) -> dict:
              'observedAt': iso(received), 'receivedAt': iso(received), 'expiresAt': iso(received + FRAME_TTL),
              'nextPollAfterMs': PAGE_POLL_MS if small else 10000, 'attribution': ATTRIBUTIONS[source or ORDER[0]], 'entities': []}
     frame['alerts'] = alerts                                                # 0.12.0
+    frame['spotlight'] = {'counts': spot_counts, 'planes': spots}           # 0.14.0
     if mil_view:
         frame['notice'] = (f'Military aircraft worldwide ({len(aircraft)})' if fetched else 'Loading military aircraft worldwide…')
         if not fetched:
@@ -1733,6 +1854,8 @@ def snapshot(view, world=False) -> dict:
             entity['altFt'] = 0
         elif a['alt'] is not None and 0 <= a['alt'] <= 60000:
             entity['altFt'] = int(round(a['alt'] / 100.0) * 100)
+        if a.get('spot'):
+            entity['spot'], entity['spotWhy'] = a['spot'], a['spotWhy']   # 0.14.0: Spotlight
         if a.get('private'):
             entity['private'] = True          # 0.6.2 (owner 22:32): not drawn on the public page; the owner's /full shows it
         # 0.2.0: speed + track let the map carry the aircraft forward smoothly between

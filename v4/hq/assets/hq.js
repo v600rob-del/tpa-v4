@@ -38,6 +38,13 @@ const LOOK2=!KIDS&&new URLSearchParams(location.search).get('look')!=='1';
 // 4.107.0 (Rob 26 Nov 16:36 "yes"): for everyone now (was a preview with ?photos=1); ?photos=0 turns them off. Each plate
 // is asked about once per visit. The server never gives a photo for a plate that may have been on another bus (photos.py).
 const PHOTOS_ON=!KIDS&&new URLSearchParams(location.search).get('photos')!=='0',PHOTO_ANS=new Map();
+// 4.119.0 Spotlight (Rob 3 Dec 2026: "pick out and highlight interesting planes, with an 'only interesting ones' filter and a
+// small 'up right now' list"): the air engine (0.14.0) tags emergency, historic and display, rare and military planes. PREVIEW
+// ONLY with ?spotlight=1 (main page and /planes): a coloured ring round each, an "Interesting" filter, a line in the plane's
+// box and an "Up right now" list in the menu. Normal visitors see no change until Rob says so.
+const SPOT_ON=!KIDS&&new URLSearchParams(location.search).get('spotlight')==='1';
+const SPOT_GROUPS=['emergency','historic','rare','military'];
+const SPOT_WORDS={emergency:'Emergency',historic:'Historic and display',rare:'Rare visitor',military:'Military'};
 function busPlate(e,d){
   const row=(Array.isArray(d.rows)?d.rows:[]).find(x=>x&&x.label==='Number plate');
   const v=String(row?.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -241,7 +248,8 @@ function isService(e){return typeof e.variant==='string'&&/^(police|ambulance|co
 // never drawn or counted as planes; they show only when zoomed right in (an airport fills the screen), in any filter but Military.
 const GROUND_ZOOM=13;
 function isGround(e){return e.component==='air'&&typeof e.variant==='string'&&/^ground-(emer|gnd|twr)$/.test(e.variant);}
-function airShown(e){if(isGround(e))return state.z>=GROUND_ZOOM&&airShow!=='military';
+function airShown(e){if(isGround(e))return state.z>=GROUND_ZOOM&&airShow!=='military'&&airShow!=='spot';
+  if(e.component==='air'&&airShow==='spot')return !!e.spot;   // 4.119.0: Spotlight's "Interesting"
   return e.component!=='air'||airShow==='all'||(airShow==='military'?isMilitary(e):airShow==='services'?isService(e):!isMilitary(e));}
 function listEntities(){return IDS.flatMap(id=>{
   if(!state.visible[id]||state.status[id]==='not_installed')return [];
@@ -871,6 +879,7 @@ function selectEntity(e){
   const live=!!state.live[e.component];
   const seen=new Date(e.observedAt).toLocaleTimeString('en-GB',{hour12:false});
   const info=document.createElement('small');info.textContent=infoText(e,!!whereNow(e,serverNow())?.est);void seen;
+  const spot=SPOT_ON&&e.component==='air'&&e.spot?el('div','spot-tag spot-'+e.spot,SPOT_WORDS[e.spot]+(e.spotWhy?': '+e.spotWhy:'')):null;   // 4.119.0
   // 4.4.1 (owner 1 Nov 13:59: the data-source lines "look busy and cluttered. Simple experience for the end
   // user"): live vehicles' sources stay in the map's credit line and "Data sources & credits", not here.
   // Pretend vehicles keep their warning.
@@ -900,7 +909,7 @@ function selectEntity(e){
   // registration) under the small picture, when it is known
   if(frow){const fp=el('span','follow-pic'),th=el('span','follow-thumb'),pl=el('span','follow-plate');th.hidden=true;pl.hidden=true;
     th.setAttribute('aria-hidden','true');fp.append(th,pl);frow.append(fb,fp);}
-  selected.replaceChildren(...[grab,h,info,frow,more,rb,warning,close].filter(Boolean));if(!isFollowing(e))stopFollow();updateFollowUI();selected.classList.remove('hidden');placeBox();   // 4.113.0
+  selected.replaceChildren(...[grab,h,spot,info,frow,more,rb,warning,close].filter(Boolean));if(!isFollowing(e))stopFollow();updateFollowUI();selected.classList.remove('hidden');placeBox();   // 4.113.0
   if(isPhone())requestAnimationFrame(()=>keepAboveSheet(e));
   $('map-place').textContent=e.label.toUpperCase();paint();
   loadDetails(e,more);
@@ -1256,7 +1265,7 @@ function markers(){
     // a side-on train faces the way it is going (west-ish: mirrored), and keeps facing that way when it stops
     if(e.component==='rail'&&!KIDS){const a=estimate(e,now+2000);if(a){const mx=metresXY(pos,a)[0];if(Math.abs(mx)>2){if(FACE.size>5000)FACE.clear();FACE.set(k,mx<0);}}}
     const faceLeft=e.component==='rail'&&FACE.get(k)===true;
-    const cls=`vehicle-pin review-pin ${e.component} ${e.quality}${e.component==='air'&&isMilitary(e)?' k-military':''}${e.component==='air'&&isService(e)?' k-'+e.variant.split('-')[0]:''}${isGround(e)?' k-ground':''}${active?' selected-pin':''}${pos.est?' est-pos':''}${searching?' searching':''}${glide?' glide':''}${faceLeft?' face-left':''}`;
+    const cls=`vehicle-pin review-pin ${e.component} ${e.quality}${e.component==='air'&&isMilitary(e)?' k-military':''}${e.component==='air'&&isService(e)?' k-'+e.variant.split('-')[0]:''}${isGround(e)?' k-ground':''}${SPOT_ON&&e.component==='air'&&e.spot?' spot spot-'+e.spot:''}${active?' selected-pin':''}${pos.est?' est-pos':''}${searching?' searching':''}${glide?' glide':''}${faceLeft?' face-left':''}`;
     // 4.1.11 (owner 31 Oct 22:08: icons "look weirdish, like they are re rendered. They need to stay
     // the same"): an icon is built once and kept; only an aircraft's existing icon turns to its heading.
     const art=e.component+'|'+(e.badge||'')+'|'+(e.variant||'')+'|'+e.id+(e.component==='air'?'|'+(planeShape(e)||''):'');   // 4.84.0
@@ -1653,6 +1662,37 @@ function updateSquawkAlert(){
   box.append(ul,el('small','squawk-note','This is what the plane is broadcasting. Codes are sometimes set by mistake or for a test.'));
   (document.querySelector('.map-section')||document.body).append(box);squawkBox=box;}
 if(SQUAWK_ON)setInterval(updateSquawkAlert,2000);
+// 4.119.0 Spotlight: "Up right now" - the interesting planes over the UK and its seas, the most pressing first (emergency,
+// historic and display, rare visitors, military), with the count in each group. A name goes to the plane and opens its box
+// (as the squawk box's "Show me" does). Five lines, then "Show all". Redrawn only when the list changes.
+let spotPanel=null,spotSig='',spotAll=false;
+function updateSpotlight(){
+  if(!SPOT_ON)return;
+  if(!spotPanel){const layers=document.querySelector('.layers-panel');if(!layers)return;
+    spotPanel=el('section','panel spot-panel');spotPanel.setAttribute('aria-label','Interesting planes up right now');
+    const t=el('div','section-title');t.append(el('h2','','Up right now'),el('span','micro','Interesting planes'));
+    spotPanel.append(t,el('div','spot-body'));layers.after(spotPanel);}
+  const f=state.frames.air,sl=f?.spotlight,on=!!state.visible.air;
+  const list=sl&&on?sl.planes:[],counts=sl?.counts||{};
+  const sig=(on?'1':'0')+'|'+(sl?'1':'0')+'|'+spotAll+'|'+SPOT_GROUPS.map(g=>counts[g]||0).join(',')+'|'+list.map(a=>a.id+':'+a.why).join('|');
+  if(sig===spotSig)return;spotSig=sig;
+  const body=spotPanel.querySelector('.spot-body');body.replaceChildren();
+  if(!on){body.append(el('p','spot-empty','Switch on Aircraft to see them.'));return;}
+  if(!sl){body.append(el('p','spot-empty','Looking…'));return;}
+  const chips=el('div','spot-counts');
+  for(const g of SPOT_GROUPS){const c=el('span','spot-count spot-'+g);c.append(el('b','',String(counts[g]||0)),document.createTextNode(' '+SPOT_WORDS[g]));chips.append(c);}
+  body.append(chips);
+  if(!list.length){body.append(el('p','spot-empty','Nothing out of the ordinary in the sky just now.'));return;}
+  const ul=el('ul','spot-list');
+  for(const a of (spotAll?list:list.slice(0,5))){const li=el('li','spot-'+a.spot);const b=el('button','spot-go');b.type='button';
+    b.title='Show '+a.label+' on the map';b.append(el('b','',a.label.split(' · ')[0]),el('span','',a.why+(a.altFt!=null&&a.altFt>0?', '+a.altFt.toLocaleString('en-GB')+' ft':'')));
+    b.onclick=()=>{if(airShow!=='all'&&airShow!=='spot'){airShow='all';for(const o of document.querySelectorAll('.air-filter button'))o.setAttribute('aria-pressed',String(o.dataset.air==='all'));}
+      if(isPhone())setMenu(false);goToAlert(a);};li.append(b);ul.append(li);}
+  body.append(ul);
+  const total=SPOT_GROUPS.reduce((n,g)=>n+(counts[g]||0),0);
+  if(list.length>5){const m=el('button','spot-more',spotAll?'Show fewer':'Show all '+(total>list.length?list.length+' of '+total:list.length));m.type='button';
+    m.onclick=()=>{spotAll=!spotAll;updateSpotlight();};body.append(m);}}
+if(SPOT_ON)setInterval(updateSpotlight,2000);
 function updateSelectedInfo(now){
   if(!state.selected||selected.classList.contains('hidden'))return;
   const e=currentEntity(state.selected);if(!e)return;
@@ -1887,7 +1927,7 @@ const ids=new Set(),entities=[];for(const e of f.entities){if(!e||typeof e.id!==
 // asked trackers to hide them are left out of the public page; the owner's /full page shows them.
 if(e.private===true&&USER_VIEW)continue;
 const p=e.position;if(p!==null&&(!p||!validNum(p.lon)||!validNum(p.lat)||Math.abs(p.lon)>180||Math.abs(p.lat)>90||(p.headingDeg!=null&&(!validNum(p.headingDeg)||p.headingDeg<0||p.headingDeg>360))))throw Error('Invalid point');const position=p===null?null:{lon:p.lon,lat:p.lat,headingDeg:p.headingDeg??null};
-entities.push({component:id,id:e.id,label:e.label,quality:e.quality,observedAt:e.observedAt,badge:typeof e.badge==='string'&&/^[A-Za-z0-9]{1,8}$/.test(e.badge)?e.badge:null,variant:typeof e.variant==='string'&&/^[a-z0-9-]{1,30}$/.test(e.variant)?e.variant:null,private:e.private===true,position,motion:checkMotion(e.motion,position),...(id==='air'&&typeof e.typeCode==='string'&&/^[A-Z0-9]{2,4}$/.test(e.typeCode)?{typeCode:e.typeCode}:{}),...(id==='air'&&Number.isInteger(e.altFt)&&e.altFt>=0&&e.altFt<=60000?{altFt:e.altFt}:{})});/* 4.84.0: type code and height, checked */}
+entities.push({component:id,id:e.id,label:e.label,quality:e.quality,observedAt:e.observedAt,badge:typeof e.badge==='string'&&/^[A-Za-z0-9]{1,8}$/.test(e.badge)?e.badge:null,variant:typeof e.variant==='string'&&/^[a-z0-9-]{1,30}$/.test(e.variant)?e.variant:null,private:e.private===true,position,motion:checkMotion(e.motion,position),...(id==='air'&&typeof e.typeCode==='string'&&/^[A-Z0-9]{2,4}$/.test(e.typeCode)?{typeCode:e.typeCode}:{}),...(id==='air'&&Number.isInteger(e.altFt)&&e.altFt>=0&&e.altFt<=60000?{altFt:e.altFt}:{}),...(id==='air'&&SPOT_GROUPS.includes(e.spot)?{spot:e.spot,spotWhy:typeof e.spotWhy==='string'?e.spotWhy.replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,60):''}:{})});/* 4.84.0: type code and height, checked */}
 // 4.0.10 optional extras: a short notice, and a see-through picture layer served
 // only from this socket's own same-origin tile path. Anything else is ignored.
 const notice=typeof f.notice==='string'?f.notice.slice(0,120):'';
@@ -1910,7 +1950,12 @@ const noticeDetail=typeof f.noticeDetail==='string'?f.noticeDetail.replace(/[\u0
 const alerts=id==='air'&&Array.isArray(f.alerts)?f.alerts.filter(a=>a&&typeof a.id==='string'&&a.id.length<=128&&['7500','7600','7700'].includes(a.squawk)
   &&validNum(a.lat)&&validNum(a.lon)&&Math.abs(a.lat)<=90&&Math.abs(a.lon)<=180).slice(0,20)
   .map(a=>({id:a.id,label:String(a.label||a.id).replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,80),squawk:a.squawk,lat:a.lat,lon:a.lon,altFt:validNum(a.altFt)?a.altFt:null})):[];
-return {component:id,health:f.health==='ready'&&Date.parse(f.expiresAt)<serverNow()?'stale':f.health,entities,attribution:f.attribution,notice,overlay,pollMs,groupStacks:f.groupStacks===true,scheduled:f.scheduled===true,noticeDetail,alerts};}
+// 4.119.0 (air 0.14.0): Spotlight's "Up right now" list for the UK, and the full count in each group
+const sl=id==='air'&&f.spotlight&&typeof f.spotlight==='object'?f.spotlight:null;
+const spotlight=sl?{counts:Object.fromEntries(SPOT_GROUPS.map(g=>[g,Number.isInteger(sl.counts?.[g])&&sl.counts[g]>=0?Math.min(sl.counts[g],9999):0])),
+  planes:(Array.isArray(sl.planes)?sl.planes:[]).filter(a=>a&&typeof a.id==='string'&&a.id.length<=128&&SPOT_GROUPS.includes(a.spot)&&validNum(a.lat)&&validNum(a.lon)&&Math.abs(a.lat)<=90&&Math.abs(a.lon)<=180).slice(0,40)
+    .map(a=>({id:a.id,label:String(a.label||a.id).replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,80),spot:a.spot,why:String(a.why||'').replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,60),lat:a.lat,lon:a.lon,altFt:validNum(a.altFt)?a.altFt:null}))}:null;
+return {component:id,health:f.health==='ready'&&Date.parse(f.expiresAt)<serverNow()?'stale':f.health,entities,attribution:f.attribution,notice,overlay,pollMs,groupStacks:f.groupStacks===true,scheduled:f.scheduled===true,noticeDetail,alerts,spotlight};}
 // 4.1.0 optional motion hint from an engine. HQ only does generic arithmetic with it
 // (straight-line "carry on at this speed" or "head for this point by this time");
 // anything malformed is ignored and the vehicle simply stays at its reported position.
@@ -3234,6 +3279,8 @@ async function loadSiteConfig(){
 }
 if(!KIDS)ownIconsInPage();
 if(!PLANES){setTimeout(loadGeoff,3000);setInterval(loadGeoff,600000);}   // 4.89.0: Find Geoff (a tiny list, every 10 minutes)
+if(SPOT_ON){const f=document.querySelector('.air-filter');if(f){const b=el('button','spot-filter','Interesting');b.type='button';b.dataset.air='spot';
+  b.title='Only the interesting planes: emergency, historic and display, rare visitors and military';f.append(b);}}   // 4.119.0
 for(const b of document.querySelectorAll('.air-filter button')){
   b.setAttribute('aria-pressed',String(b.dataset.air===airShow));
   b.addEventListener('click',()=>{airShow=b.dataset.air;
