@@ -39,7 +39,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.14.0'
+ENGINE_VERSION = '0.14.1'
 COMPONENT = 'air'
 CONTRACT = '1.0'
 ADSBLOL_POINT = 'https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}'
@@ -889,6 +889,19 @@ def standing_keeper() -> None:
         time.sleep(min(86400, max(60, STANDING_MAX_AGE - age)))
 
 
+def lookup_all(sql: str, args: tuple) -> list:
+    if not STANDING['path']:
+        return []
+    try:
+        db = sqlite3.connect(f"file:{STANDING['path']}?mode=ro", uri=True, timeout=2)
+        try:
+            return db.execute(sql, args).fetchall()
+        finally:
+            db.close()
+    except sqlite3.Error:
+        return []
+
+
 def lookup(sql: str, args: tuple):
     if not STANDING['path']:
         return None
@@ -1597,18 +1610,43 @@ def airport_spot(icao: str):
     return row if row and row[0] is not None and row[1] is not None else None
 
 
-def nearest_airport(lat, lon, within_nm, prefer=()):
-    """(icao) of a passenger airport within reach: one of `prefer` (the flight's own airports) first, else the nearest."""
+# 0.14.1 (Rob 3 Dec 11:26, Typhoon WTN10 low over Morecambe Bay boxed "Coming in to land at Barrow-in-Furness Barrow Walney
+# Island": "Typhoons dont land at normal airports"). Any plane under 4,000 ft and coming down within 12 nm of an airport was
+# taken to be landing there - in words (doing_words) AND on the map (plan_landing eased it to a stop on that runway). A
+# military fast jet (Typhoon, F-35, Hawk...) low down is usually flying low or testing, and lands only at a military
+# airfield or a maker's own one. For fast jets, only those count: names saying so in the standing data ("RAF Coningsby",
+# "RNAS Yeovilton", "... Air Base") and BAE Warton, home of the WTN test Typhoons.
+JET_FIELD_WORDS = re.compile(r'\b(RAF|RNAS|RAAF|RCAF|AFB|AB|NAS|MoD|MOD|Air ?Base|Airbase|Air Force|Naval Air|Military|Base A[ée]rienne|'
+                             r'Fliegerhorst|Vliegbasis|Flyvestation|Base A[ée]rea)\b')
+JET_FIELDS = {'EGNO'}           # BAE Warton
+
+
+def fast_jet(a) -> bool:
+    return plane_kind(a)[0] == 'mil-fighter'
+
+
+def jet_field(icao: str, name: str) -> bool:
+    return icao in JET_FIELDS or bool(JET_FIELD_WORDS.search(name or ''))
+
+
+def nearest_airport(lat, lon, within_nm, prefer=(), jets=False):
+    """(icao) of a passenger airport within reach: one of `prefer` (the flight's own airports) first, else the nearest.
+    jets=True (0.14.1): only airfields where military fast jets land."""
     for icao in prefer:
         spot = airport_spot(icao)
-        if spot and nm_between(lat, lon, spot[0], spot[1]) <= within_nm * 2:
+        if spot and nm_between(lat, lon, spot[0], spot[1]) <= within_nm * 2 and \
+                (not jets or jet_field(icao, (lookup('SELECT name FROM airport WHERE icao=?', (icao,)) or ('',))[0])):
             return icao
     k = math.cos(math.radians(lat)) ** 2
-    row = lookup("SELECT icao, lat, lon FROM airport WHERE iata != '' AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? "
-                 "ORDER BY (lat - ?) * (lat - ?) + (lon - ?) * (lon - ?) * ? LIMIT 1",
-                 (lat - 0.5, lat + 0.5, lon - 0.8, lon + 0.8, lat, lat, lon, lon, k))
-    if row and row[1] is not None and nm_between(lat, lon, row[1], row[2]) <= within_nm:
-        return row[0]
+    rows = lookup_all("SELECT icao, lat, lon, name FROM airport WHERE iata != '' AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? "
+                      "ORDER BY (lat - ?) * (lat - ?) + (lon - ?) * (lon - ?) * ? LIMIT 8",
+                      (lat - 0.5, lat + 0.5, lon - 0.8, lon + 0.8, lat, lat, lon, lon, k))
+    for row in rows:
+        if jets and not jet_field(row[0], row[3]):
+            continue
+        if row[1] is not None and nm_between(lat, lon, row[1], row[2]) <= within_nm:
+            return row[0]
+        return None
     return None
 
 
@@ -1622,7 +1660,7 @@ def doing_words(a, stops) -> str:
         return ''
     up, down = climb is not None and climb >= 300, climb is not None and climb <= -300
     if alt < APPROACH_FEET and (up or down):
-        here = nearest_airport(a['lat'], a['lon'], NEAR_AIRPORT_NM, (stops[:1] if up else stops[-1:]))
+        here = nearest_airport(a['lat'], a['lon'], NEAR_AIRPORT_NM, (stops[:1] if up else stops[-1:]), jets=fast_jet(a))
         if here:
             return f'Just taken off from {short_airport(here)}' if up else f'Coming in to land at {short_airport(here)}'
     if alt < LOW_FEET:
@@ -1673,12 +1711,20 @@ def airports_near_home() -> list:
         if STANDING['path']:
             try:
                 db = sqlite3.connect(f"file:{STANDING['path']}?mode=ro", uri=True, timeout=2)
-                rows = db.execute("SELECT lat, lon FROM airport WHERE iata != '' AND lat BETWEEN 48 AND 62 AND lon BETWEEN -12 AND 4").fetchall()
+                rows = db.execute("SELECT lat, lon, icao, name FROM airport WHERE iata != '' AND lat BETWEEN 48 AND 62 AND lon BETWEEN -12 AND 4").fetchall()
                 db.close()
             except sqlite3.Error:
                 rows = []
-        STANDING.update(near=[r for r in rows if r[0] is not None and r[1] is not None], nearFor=STANDING['path'])
+        rows = [r for r in rows if r[0] is not None and r[1] is not None]
+        STANDING.update(near=[(r[0], r[1]) for r in rows], nearJets=[(r[0], r[1]) for r in rows if jet_field(r[2], r[3])],
+                        nearFor=STANDING['path'])
     return STANDING.get('near') or []
+
+
+def airfields_for(a) -> list:
+    """0.14.1: where this plane might land - only military airfields (and BAE Warton) for a military fast jet."""
+    near = airports_near_home()
+    return (STANDING.get('nearJets') or []) if fast_jet(a) else near
 
 
 def plan_landing(a) -> None:
@@ -1704,7 +1750,7 @@ def plan_landing(a) -> None:
         return
     h = math.radians(a['heading'])
     best = None
-    for lat, lon in airports_near_home():
+    for lat, lon in airfields_for(a):
         if abs(lat - a['lat']) > 0.25 or abs(lon - a['lon']) > 0.4:
             continue
         north = (lat - a['lat']) * 111195
