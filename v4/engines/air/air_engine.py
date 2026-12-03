@@ -39,7 +39,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.14.2'
+ENGINE_VERSION = '0.14.3'
 COMPONENT = 'air'
 CONTRACT = '1.0'
 ADSBLOL_POINT = 'https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}'
@@ -1106,7 +1106,7 @@ def details(entity_id: str) -> dict:
         climb = a.get('climb')
         how = 'level' if climb is None or abs(climb) < 300 else (f'climbing {abs(climb):,.0f} ft/min' if climb > 0 else f'descending {abs(climb):,.0f} ft/min')
         if a['alt'] < LOW_FEET:
-            how = 'landing' if climb is not None and climb <= -300 else 'taking off' if climb is not None and climb >= 300 else ''
+            how = 'descending' if climb is not None and climb <= -300 else 'climbing' if climb is not None and climb >= 300 else ''   # 0.14.3: no "landing" unless told
             add('Height', f'Below {LOW_FEET:,} ft' + (f' · {how}' if how else ''))
         else:
             add('Height', f"{a['alt']:,} ft · {how}")
@@ -1654,6 +1654,33 @@ def nearest_airport(lat, lon, within_nm, prefer=(), jets=False):
     return None
 
 
+def on_approach(a) -> bool:
+    """0.14.3: the plane itself says its autopilot is flying an approach (ADS-B nav_modes)."""
+    return 'approach' in (a.get('navModes') or [])
+
+
+def told_airport(a, ends):
+    """0.14.3: the airport at this end of the plane's own route, when the plane is within reach of it; else None."""
+    for icao in ends:
+        spot = airport_spot(icao)
+        if spot and nm_between(a['lat'], a['lon'], spot[0], spot[1]) <= NEAR_AIRPORT_NM * 2:
+            return icao
+    return None
+
+
+def route_end(a):
+    """0.14.3: (lat, lon) of where the plane's own route ends, when it is plausibly flying that route; else None.
+    Looked up only for the few planes low down and coming down (see plan_landing)."""
+    call = (a.get('flight') or '').strip()
+    row = lookup('SELECT airports FROM route WHERE callsign=?', (call,)) if call else None
+    if not row or not row[0] or row[0] == 'UNKNOWN':
+        return None
+    stops = [x for x in row[0].split('-') if re.fullmatch(r'[A-Z0-9]{3,4}', x)][:5]
+    if len(stops) < 2 or not route_plausible(a['lat'], a['lon'], stops):
+        return None
+    return airport_spot(stops[-1])
+
+
 def doing_words(a, stops) -> str:
     """0.6.0: what the plane is doing, in words: cruising, climbing, coming in to land at ..., on the ground at ..."""
     alt, climb = a['alt'], a.get('climb')
@@ -1664,7 +1691,16 @@ def doing_words(a, stops) -> str:
         return ''
     up, down = climb is not None and climb >= 300, climb is not None and climb <= -300
     if alt < APPROACH_FEET and (up or down):
-        here = nearest_airport(a['lat'], a['lon'], NEAR_AIRPORT_NM, (stops[:1] if up else stops[-1:]), jets=fast_jet(a))
+        # 0.14.3 (Rob 3 Dec 11:48, Apache UGLY50 low over Salisbury Plain boxed "Coming in to land at Upavon Aerodrome":
+        # "Unless it has told us it is coming in to land it's best we avoid saying it is"; 11:50 chose: the flight's own
+        # route, or its autopilot in approach mode). Taking off / landing is only said for the airport the plane has told
+        # us about: the start or end of its own route (when it is near it), or, for landing, the nearest suitable airfield
+        # while its autopilot reports approach mode. Never just "the nearest airport".
+        if up:
+            here = told_airport(a, stops[:1])
+        else:
+            here = told_airport(a, stops[-1:]) or (nearest_airport(a['lat'], a['lon'], NEAR_AIRPORT_NM, jets=fast_jet(a))
+                                                   if on_approach(a) else None)
         if here:
             return f'Just taken off from {short_airport(here)}' if up else f'Coming in to land at {short_airport(here)}'
     if alt < LOW_FEET:
@@ -1752,9 +1788,20 @@ def plan_landing(a) -> None:
     if a['ground'] or a['alt'] is None or a['alt'] >= APPROACH_FEET or not (coming_down or touching) \
             or a['heading'] is None or not a.get('speed') or a['speed'] < 30:
         return
+    # 0.14.3 (Rob 3 Dec 11:48: "Unless it has told us it is coming in to land it's best we avoid saying it is"): the map
+    # eases a plane to a stop only at an airport it has told us about - the end of its own route, or (autopilot in approach
+    # mode) the airfields it could use. A helicopter or a jet flying low past an airfield carries on.
+    fields = []
+    end = route_end(a)
+    if end:
+        fields.append(end)
+    if on_approach(a):
+        fields += airfields_for(a)
+    if not fields:
+        return
     h = math.radians(a['heading'])
     best = None
-    for lat, lon in airfields_for(a):
+    for lat, lon in fields:
         if abs(lat - a['lat']) > 0.25 or abs(lon - a['lon']) > 0.4:
             continue
         north = (lat - a['lat']) * 111195
