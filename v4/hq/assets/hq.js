@@ -597,7 +597,7 @@ async function loadDetails(e,box){
   clearTimeout(detailsTimer);
   if(!state.live[e.component])return;
   try{
-    const r=await fetch(`/api/v4/components/${e.component}/details?id=${encodeURIComponent(e.id)}`,{cache:'no-store'});
+    const r=await fetch(`/api/v4/components/${e.component}/details?id=${encodeURIComponent(e.id)}${TRACK_ON&&e.component==='air'?'&full=1':''}`,{cache:'no-store'});
     if(!r.ok){box.replaceChildren();return;}      // an engine without details: nothing extra
     const d=await r.json();
     if(!state.selected||state.selected.id!==e.id||!box.isConnected)return;
@@ -1159,7 +1159,7 @@ function zoomAnimStart(e){
 function zoomAnimEnd(){if(!zoomAnim)return;zoomAnim=false;markerLayer.classList.remove('zoom-anim');paint();}
 // 4.95.0 (Rob 19 Nov 13:44, "Trail behind the selected plane", planes page): the engine keeps each plane's last 10 minutes
 // of reports (air 0.11.0, details.trail); the line runs through them to where the plane is drawn now.
-const TRAIL={id:'',pts:[],line:null,svg:null,drawn:[],base:null,raf:0};
+const TRAIL={id:'',pts:[],alts:null,line:null,svg:null,drawn:[],base:null,raf:0,parts:null,partsFor:null,key:null};
 // 4.100.0 (Rob 24 Nov 14:09, a Typhoon on /planes: the trail came down in long straight pieces, then kinked sideways to the
 // plane; Rob ticked "Trail joins the icon smoothly" and "Smooth curve, not straight bits"): with ?trail=2 the newest part of
 // the trail is the path the icon really took on screen (recorded once a second while the plane is selected), so it always
@@ -1171,11 +1171,23 @@ const TRAIL={id:'',pts:[],line:null,svg:null,drawn:[],base:null,raf:0};
 // 4.114.0 (Rob 27 Nov 00:39 "update for all users"): for everyone; ?trails=0 switches it off on the main map.
 const TRAILS=PLANES||(!KIDS&&new URLSearchParams(location.search).get('trails')!=='0');
 const TRAIL2=TRAILS&&new URLSearchParams(location.search).get('trail')!=='1';   // 4.105.0: normal now; ?trail=1 = the old trail
+// 4.123.0 (Rob 3 Dec 12:25 "the trails aren't looking as good as adsb"; 13:15 chose "Coloured by height" and "Last 30
+// minutes"). PREVIEW ONLY with ?track=1: the box asks for the plane's full track (air 0.15.0: FlyItalyADSB's own track, a
+// point every few seconds, with heights) and the trail is drawn in colours by height, as ADS-B Exchange does (orange low,
+// through yellow, green and blue, to purple at 40,000 ft; grey on the ground), with a small key on the map.
+const TRACK_ON=TRAILS&&new URLSearchParams(location.search).get('track')==='1';
+function altColour(ft){
+  if(ft==null)return '#9a9a9a';if(ft<=50)return '#7d7d7d';
+  const S=[[0,20],[2000,20],[10000,140],[40000,300]];let h=300;
+  for(let i=1;i<S.length;i++)if(ft<=S[i][0]){const [a,ha]=S[i-1],[b,hb]=S[i];h=ha+(hb-ha)*(ft-a)/(b-a);break;}
+  return `hsl(${Math.round(h/6)*6},88%,46%)`;}
 function trailFrom(e,d){
   if(!Array.isArray(d.trail))return;
-  const pts=d.trail.filter(p=>Array.isArray(p)&&validNum(p[0])&&validNum(p[1])&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90).slice(-200).map(p=>[p[1],p[0]]);
+  const ok=d.trail.map((p,i)=>[p,i]).filter(([p])=>Array.isArray(p)&&validNum(p[0])&&validNum(p[1])&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90).slice(-400);
+  const pts=ok.map(([p])=>[p[1],p[0]]);
+  const alts=Array.isArray(d.trailAlt)&&d.trailAlt.length===d.trail.length?ok.map(([,i])=>validNum(d.trailAlt[i])?d.trailAlt[i]:null):null;
   if(TRAIL.id!==e.id)TRAIL.drawn=[];
-  TRAIL.id=e.id;TRAIL.pts=pts;TRAIL.base=null;}
+  TRAIL.id=e.id;TRAIL.pts=pts;TRAIL.alts=alts;TRAIL.base=null;}
 function trailSmooth(pts){   // 4.100.0: [lat, lon] -> a gentle curve with the same two ends
   if(pts.length<3)return pts;
   let p=pts.map((q,i)=>i===0||i===pts.length-1?q:[(pts[i-1][0]+2*q[0]+pts[i+1][0])/4,(pts[i-1][1]+2*q[1]+pts[i+1][1])/4]);
@@ -1194,21 +1206,45 @@ function trailOnScreen(){
   return ll&&validNum(ll.lat)&&validNum(ll.lng)?{lat:ll.lat,lon:ll.lng}:null;}
 function trailTick(){
   TRAIL.raf=0;if(!TRAIL2||!TRAIL.line||!TRAIL.id)return;
-  if(!zoomAnim){const v=trailOnScreen();if(v)TRAIL.line.setLatLngs(trailLine(v));}
+  if(!zoomAnim){const v=trailOnScreen();if(v)setTrail(trailLine(v));}
   TRAIL.raf=requestAnimationFrame(trailTick);}
+// 4.123.0: the coloured trail. The smoothed line is cut into runs of one colour (each point's height, spread over the
+// smoothed points), drawn once a second when the line is rebuilt; every frame only the last short piece to the icon moves.
+function colourRuns(ll){
+  const A=TRAIL.alts,n=TRAIL.pts.length,cut=Math.min(TRAIL.baseCut??n,n),total=Math.max(cut,TRAIL.baseTotal??n),now=state.selected?currentEntity(state.selected)?.altFt:null;
+  // a smoothed point k stands for about point k*(total-1)/(ll.length-1) of what was smoothed: the reports (heights known), then
+  // the icon's own path since it was selected (now)
+  const altAt=k=>{if(!A||!n)return null;const f=k*(total-1)/Math.max(1,ll.length-1);return f<cut-0.5?A[Math.max(0,Math.min(n-1,Math.round(f)))]:(now??A[n-1]);};
+  const runs=[];let cur=null;
+  for(let k=0;k<ll.length;k++){const c=altColour(k<ll.length-1?altAt(k):now??(A?A[n-1]:null));
+    if(!cur||cur.c!==c){if(cur)cur.pts.push(ll[k]);cur={c,pts:[ll[k]]};runs.push(cur);}else cur.pts.push(ll[k]);}
+  return runs.filter(r=>r.pts.length>=2);}
+function setTrail(ll){
+  if(!TRACK_ON||!TRAIL.alts){TRAIL.line.setLatLngs(ll);return;}
+  const head=ll.slice(0,-1),tip=ll.slice(-2);
+  if(TRAIL.partsFor!==TRAIL.base||!TRAIL.parts){
+    if(TRAIL.parts)TRAIL.parts.forEach(p=>p.remove());
+    TRAIL.parts=colourRuns(head).map(r=>L.polyline(r.pts,{color:r.c,weight:3.5,opacity:.95,interactive:false,className:'plane-trail plane-trail-colour',renderer:TRAIL.svg}).addTo(map));
+    TRAIL.partsFor=TRAIL.base;}
+  const now=currentEntity(state.selected||{})?.altFt;
+  TRAIL.line.setStyle({color:altColour(now??TRAIL.alts[TRAIL.alts.length-1]),weight:3.5,opacity:.95});TRAIL.line.setLatLngs(tip);
+  if(!TRAIL.key){const k=el('div','trail-key');k.setAttribute('aria-hidden','true');
+    k.innerHTML='<span>Height</span><i></i><b><em>0</em><em>10k</em><em>20k</em><em>30k</em><em>40k ft</em></b>';
+    (document.querySelector('.map-section')||document.body).append(k);TRAIL.key=k;}}
+function dropColourTrail(){if(TRAIL.parts){TRAIL.parts.forEach(p=>p.remove());TRAIL.parts=null;TRAIL.partsFor=null;}if(TRAIL.key){TRAIL.key.remove();TRAIL.key=null;}}
 function trailLine(pin){   // 4.100.0: reports up to where the icon's own path begins, then that path, smoothed; ends at the icon
   const t=performance.now(),D=TRAIL.drawn;
   if(!D.length||t-D[D.length-1][2]>=1000){D.push([pin.lat,pin.lon,t]);while(D.length&&t-D[0][2]>600000)D.shift();TRAIL.base=null;}
   if(!TRAIL.base){let cut=TRAIL.pts.length;
     if(D.length){let best=Infinity;const c=Math.cos(D[0][0]*Math.PI/180);
       TRAIL.pts.forEach((q,i)=>{const d=(q[0]-D[0][0])**2+((q[1]-D[0][1])*c)**2;if(d<best){best=d;cut=i;}});}
-    TRAIL.base=trailSmooth([...TRAIL.pts.slice(0,cut),...D.map(q=>[q[0],q[1]])]);}
+    TRAIL.baseCut=cut;TRAIL.baseTotal=cut+D.length;TRAIL.base=trailSmooth([...TRAIL.pts.slice(0,cut),...D.map(q=>[q[0],q[1]])]);}
   return [...TRAIL.base,[pin.lat,pin.lon]];}
 function syncTrail(){
   if(!TRAILS||!map||!window.L||typeof L.polyline!=='function')return;
   const sel=state.selected,pin=sel&&sel.component==='air'?pins.get('air:'+sel.id):null;
   const want=!!sel&&sel.component==='air'&&TRAIL.id===sel.id&&TRAIL.pts.length>=1&&!!pin&&pin.lat!=null&&state.visible.air;
-  if(!want){if(TRAIL.line){TRAIL.line.remove();TRAIL.line=null;}if(!sel||sel.id!==TRAIL.id){TRAIL.id='';TRAIL.pts=[];TRAIL.drawn=[];TRAIL.base=null;}return;}
+  if(!want){if(TRAIL.line){TRAIL.line.remove();TRAIL.line=null;}dropColourTrail();if(!sel||sel.id!==TRAIL.id){TRAIL.id='';TRAIL.pts=[];TRAIL.alts=null;TRAIL.drawn=[];TRAIL.base=null;}return;}
   const ll=TRAIL2?trailLine(trailOnScreen()||pin):[...TRAIL.pts,[pin.lat,pin.lon]];
   // its own SVG layer (the map draws on a canvas): a crisp line that sits under the planes
   if(!TRAIL.line){
@@ -1216,7 +1252,7 @@ function syncTrail(){
     if(!map.getPane('tpa-trail')&&typeof map.createPane==='function'){const pn=map.createPane('tpa-trail');pn.style.zIndex='460';pn.style.pointerEvents='none';}
     TRAIL.svg=TRAIL.svg||(typeof L.svg==='function'?L.svg({pane:'tpa-trail'}):undefined);
     TRAIL.line=L.polyline(ll,{color:'#ffb21e',weight:3,opacity:.85,interactive:false,className:'plane-trail',renderer:TRAIL.svg}).addTo(map);}
-  else TRAIL.line.setLatLngs(ll);
+  setTrail(ll);
   if(TRAIL2&&!TRAIL.raf)TRAIL.raf=requestAnimationFrame(trailTick);}   // 4.100.1: follows the gliding icon every frame
 function markers(){
   if(zoomAnim)return;      // icons are travelling with the zoom animation; placed again when it ends

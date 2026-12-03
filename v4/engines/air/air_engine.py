@@ -39,7 +39,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.14.5'
+ENGINE_VERSION = '0.15.0'
 COMPONENT = 'air'
 CONTRACT = '1.0'
 ADSBLOL_POINT = 'https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}'
@@ -522,8 +522,8 @@ def context():
 TURN_MAX = 8.0           # degrees a second: anything faster is a bad reading
 TURN_SECONDS = 15        # the map turns a plane for at most this long after its report, then carries it on straight
 TURNS = {}               # hex -> the last report's time and heading, and the turn seen arriving at it
-TRAIL_SECONDS = 600      # 0.11.0 (Rob 19 Nov 13:44, "Trail behind the selected plane"): the last 10 minutes of reports
-TRAILS = {}              # hex -> [(time, lon, lat), ...]
+TRAIL_SECONDS = 1800     # 0.11.0 (Rob 19 Nov 13:44, "Trail behind the selected plane"); 0.15.0 (Rob 3 Dec 13:15): 30 minutes
+TRAILS = {}              # hex -> [(time, lon, lat, feet or None), ...]   (0.15.0: with the height)
 
 
 def note_turns(aircraft, now: float) -> None:
@@ -543,7 +543,7 @@ def note_turns(aircraft, now: float) -> None:
     for a in aircraft:                                 # 0.11.0: trails (a report only once, oldest dropped)
         tr = TRAILS.setdefault(a['hex'], [])
         if not tr or a['reported'] - tr[-1][0] >= 2:
-            tr.append((a['reported'], a['lon'], a['lat']))
+            tr.append((a['reported'], a['lon'], a['lat'], 0 if a.get('ground') else a.get('alt')))
             while tr and now - tr[0][0] > TRAIL_SECONDS:
                 tr.pop(0)
     if len(TURNS) > 5000:
@@ -1028,7 +1028,133 @@ EMERGENCY = {'7700': 'General emergency (squawking 7700)', '7600': 'Radio failur
              '7500': 'Unlawful interference (squawking 7500)'}
 
 
-def details(entity_id: str) -> dict:
+# 0.15.0 (Rob 3 Dec 12:25, Hawk POISN21: "the trails aren't looking as good as adsb"; measured 13:08 with tpa-trackcheck:
+# our trail had 23 points in 10 minutes, FlyItalyADSB's own track of the same plane 82 - every 5 s, about 650 m apart - and
+# the newest point 6-19 s old; 13:15 chose "Coloured by height" and "Last 30 minutes"). When a box asks with full=1 (the page's
+# preview, ?track=1), the plane's full track today is fetched from FlyItalyADSB (GET /v2/history/{icao}/{date}, readsb trace
+# format) and our own newer reports are added after its last point. Strictly rationed so ordinary plane updates never
+# suffer (FlyItalyADSB allows 30 requests a minute and the UK already uses up to about 26 at busy times): one request per
+# plane per TRACK_KEEP_SECONDS (shared by every viewer), at most TRACK_PER_MIN a minute and TRACK_DAILY a day, none in the
+# last WORLD_RESERVE of the month's allowance, counted in the month like any other, and paused for TRACK_PAUSE_SECONDS after
+# any refusal (429 etc.) without touching the UK's own fetching. Anything wrong: our own trail, as before.
+_hist_test = os.environ.get('TPA_AIR_FLY_HISTORY_TEST_URL', '').strip()
+if _hist_test and not re.match(r'^http://127\.0\.0\.1:\d+/', _hist_test):
+    raise SystemExit('TPA_AIR_FLY_HISTORY_TEST_URL must point at 127.0.0.1 (testing only)')
+FLY_HISTORY_URL = _hist_test or 'https://api.flyitalyadsb.com/v2/history/{hex}/{date}'
+TRACK_KEEP_SECONDS = 120
+TRACK_PER_MIN = 3
+TRACK_DAILY = max(0, int(os.environ.get('TPA_AIR_TRACK_DAILY', '500') or 500))
+TRACK_PAUSE_SECONDS = 600
+TRAIL_MAX = 400
+TRACK_LOCK = threading.Lock()
+TRACK = {'cache': {}, 'recent': [], 'day': '', 'today': 0, 'pausedUntil': 0.0, 'requests': 0, 'lastError': '', 'served': 0}
+
+
+def thin(pts, most):
+    """Keep at most `most` points, evenly, always keeping the first and the newest."""
+    if len(pts) <= most:
+        return pts
+    step = (len(pts) - 1) / (most - 1)
+    return [pts[round(i * step)] for i in range(most)]
+
+
+def track_allowed(now: float) -> str:
+    """'' if a full-track request may be made now, else why not. Call with TRACK_LOCK held."""
+    day = time.strftime('%Y-%m-%d', time.gmtime(now))
+    if TRACK['day'] != day:
+        TRACK.update(day=day, today=0)
+    TRACK['recent'] = [t for t in TRACK['recent'] if now - t < 60]
+    if not FLY_KEY:
+        return 'no key'
+    if now < TRACK['pausedUntil']:
+        return 'paused'
+    if len(TRACK['recent']) >= TRACK_PER_MIN:
+        return 'per-minute cap'
+    if TRACK['today'] >= TRACK_DAILY:
+        return 'daily cap'
+    with LOCK:
+        if budget_left() < FLY_MONTHLY * WORLD_RESERVE:
+            return 'month nearly used'
+    return ''
+
+
+def parse_track(payload: dict, since: float) -> list:
+    """readsb trace -> [(time, lon, lat, feet or None)] newer than `since`, oldest first."""
+    base = finite(payload.get('timestamp')) if isinstance(payload, dict) else None
+    out = []
+    for p in (payload.get('trace') if isinstance(payload, dict) and isinstance(payload.get('trace'), list) else [])[-5000:]:
+        if not isinstance(p, list) or len(p) < 4:
+            continue
+        dt, lat, lon = finite(p[0]), finite(p[1]), finite(p[2])
+        if dt is None or lat is None or lon is None or base is None or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            continue
+        t = base + dt
+        if t < since:
+            continue
+        alt = 0 if p[3] == 'ground' else (int(p[3]) if finite(p[3]) is not None and abs(p[3]) < 100_000 else None)
+        out.append((t, round(lon, 5), round(lat, 5), alt))
+    out.sort(key=lambda q: q[0])
+    return out
+
+
+def full_track(hexid: str, own: list, now: float) -> list:
+    """0.15.0: FlyItalyADSB's track of this plane (last TRAIL_SECONDS), then our own newer reports; else `own`."""
+    key = hexid.lstrip('~')
+    if hexid.startswith('~') or not re.fullmatch(r'[0-9a-f]{6}', key):
+        return own                               # an address the plane does not really have: no history kept for it
+    with TRACK_LOCK:
+        hit = TRACK['cache'].get(key)
+        if hit and now - hit[0] < TRACK_KEEP_SECONDS:
+            got = hit[1]
+        else:
+            why = track_allowed(now)
+            if why:
+                got = hit[1] if hit else None
+            else:
+                TRACK['recent'].append(now)
+                TRACK['today'] += 1
+                TRACK['requests'] += 1
+                got = 'fetch'
+    if got == 'fetch':
+        got = None
+        headers = {'User-Agent': f'TPA-Air-Engine/{ENGINE_VERSION} (+mailto:tpaprojectuk@gmail.com)',
+                   'Accept': 'application/json', 'X-Api-Key': FLY_KEY, 'api-auth': FLY_KEY}
+        url = FLY_HISTORY_URL.format(hex=key, date=time.strftime('%Y-%m-%d', time.gmtime(now)))
+        err = ''
+        try:
+            with urlopen(Request(url, headers=headers), timeout=8, context=context()) as res:
+                raw = res.read(MAX_DOWNLOAD + 1)
+            if len(raw) > MAX_DOWNLOAD:
+                raise ValueError('too-large')
+            got = parse_track(json.loads(raw), now - TRAIL_SECONDS)
+        except HTTPError as exc:
+            err = f'flyitaly-history-http-{exc.code}'
+        except (URLError, TimeoutError, OSError) as exc:
+            err = 'network-' + type(exc).__name__
+        except ValueError as exc:
+            err = 'bad-data-' + str(exc)[:30]
+        with LOCK:
+            budget_count()
+        with TRACK_LOCK:
+            TRACK['lastError'] = err
+            if err:
+                if 'http-4' in err or 'http-5' in err:
+                    TRACK['pausedUntil'] = now + TRACK_PAUSE_SECONDS
+                got = (TRACK['cache'].get(key) or (0, None))[1]
+            else:
+                if len(TRACK['cache']) > 300:
+                    for k in sorted(TRACK['cache'], key=lambda k: TRACK['cache'][k][0])[:100]:
+                        TRACK['cache'].pop(k, None)
+                TRACK['cache'][key] = (now, got)
+    if not got:
+        return own
+    with TRACK_LOCK:
+        TRACK['served'] += 1
+    last = got[-1][0]
+    return [p for p in got if now - p[0] <= TRAIL_SECONDS] + [p for p in own if p[0] > last]
+
+
+def details(entity_id: str, full: bool = False) -> dict:
     out = {'component': COMPONENT, 'id': entity_id, 'rows': []}
     hexid = entity_id[4:] if entity_id.startswith('air:') else ''
     with LOCK:
@@ -1179,9 +1305,12 @@ def details(entity_id: str) -> dict:
     pro('Squawk meaning', SQUAWK_UK.get(sq, ''))
     now_t = time.time()
     with LOCK:
-        trail = [[lon, lat] for t, lon, lat in TRAILS.get(a['hex'], []) if now_t - t <= TRAIL_SECONDS]
-    if len(trail) >= 2:
-        out['trail'] = trail[-120:]                  # 0.11.0: where it has been in the last 10 minutes
+        own = [p for p in TRAILS.get(a['hex'], []) if now_t - p[0] <= TRAIL_SECONDS]
+    pts = own if not full else full_track(a['hex'], own, now_t)
+    pts = thin(pts, TRAIL_MAX)
+    if len(pts) >= 2:
+        out['trail'] = [[p[1], p[2]] for p in pts]    # 0.11.0: where it has been ([lon, lat]); 0.15.0: 30 minutes
+        out['trailAlt'] = [p[3] if isinstance(p[3], int) and -2000 <= p[3] <= 90_000 else None for p in pts]   # 0.15.0: height (ft)
     cat = a.get('category') or ''
     add('Kind code', f'{cat} ({CATEGORY[cat]})' if cat in CATEGORY else cat)
     ago = max(0, round(time.time() - a['reported'])) if a.get('reported') else None
@@ -2053,6 +2182,8 @@ class Handler(BaseHTTPRequestHandler):
                                         'aircraftInLastDownload': len(STATE['aircraft']), 'lastDownloadKB': STATE['downloadBytes'] // 1024,
                                         'world': world, 'military': {'requestsThisRun': MIL['requests'], 'kept': len(MIL['aircraft']),
                                                                      'lastError': MIL['lastError']},
+                                        'tracks': {'requestsThisRun': TRACK['requests'], 'today': TRACK['today'], 'served': TRACK['served'],
+                                                   'lastError': TRACK['lastError'], 'paused': time.time() < TRACK['pausedUntil']},   # 0.15.0
                                         'adsblolRequestsThisRun': STATE['downloadsThisRun'], 'pollSeconds': POLL_SECONDS, 'alwaysOn': ALWAYS_ON,
                                         'slowLevel': main_src['slowLevel'], 'pollingEverySeconds': pace(ORDER[0]),
                                         'standingData': {'ready': bool(STANDING['path']), 'builtAt': iso(STANDING['builtAt']) if STANDING['builtAt'] else None,
@@ -2068,7 +2199,8 @@ class Handler(BaseHTTPRequestHandler):
                 report = types_report(days)
             return self.reply(200, report)
         if split.path == '/details':
-            return self.reply(200, details((parse_qs(split.query).get('id') or [''])[0][:140]))
+            q = parse_qs(split.query)
+            return self.reply(200, details((q.get('id') or [''])[0][:140], full=(q.get('full') or [''])[0] == '1'))
         return self.reply(404, {'error': 'not found'})
 
     def do_POST(self):  # noqa: N802

@@ -61,7 +61,7 @@ def app_page(raw, query, path=''):
     return raw
 
 
-HQ_VERSION = '4.122.0'   # 4.122.0: microlights drawn as light aircraft; 4.121.0: ten more plane box pictures (Rob 3 Dec); 4.120.0: no Chinook for other military helicopters, tighter Spotlight ring; 4.119.0: Spotlight preview (?spotlight=1); 4.114.1: bustimes.org credit (site-config only); 4.115.0: real photos open bigger on a click; 4.115.1: no text over small photos; 4.116.0: Flickr search link for a bus; 4.117.0: cream preview ?cream=1; 4.118.0: cream for everyone
+HQ_VERSION = '4.123.0'   # 4.123.0: full plane tracks coloured by height (preview ?track=1); 4.122.0: microlights drawn as light aircraft; 4.121.0: ten more plane box pictures (Rob 3 Dec); 4.120.0: no Chinook for other military helicopters, tighter Spotlight ring; 4.119.0: Spotlight preview (?spotlight=1); 4.114.1: bustimes.org credit (site-config only); 4.115.0: real photos open bigger on a click; 4.115.1: no text over small photos; 4.116.0: Flickr search link for a bus; 4.117.0: cream preview ?cream=1; 4.118.0: cream for everyone
 TILES_DIR = os.environ.get('TPA_HQ_TILES_DIR', '').strip()   # 4.56.0: tests only
 # 4.89.0 (Rob 18 Nov 18:17-18:31, "Find Geoff"): one Geoff bus per nation each day, picked from the bus engine's
 # published city files (read only; the bus engine is not asked anything). See geoff.py.
@@ -872,7 +872,8 @@ class HQHandler(SimpleHTTPRequestHandler):
                 if not want or len(want)>140 or any(ord(c)<32 or ord(c)==127 for c in want):
                     return self.json_reply(400,{'error':'bad id'})
                 try:
-                    raw,_=engine_get(parts[4],'/details?'+urlencode({'id':want}),262144,10)   # 4.52.0: a station board is bigger and may wait for the board service
+                    full=parts[4]=='air' and (parse_qs(split.query).get('full') or [''])[0]=='1'   # 4.123.0: a plane's full track (preview ?track=1)
+                    raw,_=engine_get(parts[4],'/details?'+urlencode({'id':want,**({'full':'1'} if full else {})}),524288,10)   # 4.52.0: a station board is bigger and may wait for the board service
                     d=json.loads(raw)
                     # 4.33.0 (owner 10 Nov 21:24): up to 24 rows; a row marked 'more' goes behind "More details"
                     # 4.95.0: up to 48, and a row marked 'pro' (the enthusiasts' extras: shown only on /planes)
@@ -888,10 +889,14 @@ class HQHandler(SimpleHTTPRequestHandler):
                         if isinstance(d.get('photoName'),str):body['photoName']=d['photoName'][:60]
                     # 4.95.0 (air 0.11.0): a plane's last 10 minutes, [lon, lat] pairs (the planes page draws it)
                     if isinstance(d.get('trail'),list):
-                        tr=[[round(float(q[0]),5),round(float(q[1]),5)] for q in d['trail'][:200]
-                            if isinstance(q,list) and len(q)==2 and all(isinstance(v,(int,float)) and not isinstance(v,bool) for v in q)
+                        # 4.123.0 (air 0.15.0): up to 400 points (30 minutes), and each point's height in feet when known
+                        ok=[i for i,q in enumerate(d['trail'][:400]) if isinstance(q,list) and len(q)==2 and all(isinstance(v,(int,float)) and not isinstance(v,bool) for v in q)
                             and abs(q[0])<=180 and abs(q[1])<=90]
-                        if len(tr)>=2:body['trail']=tr
+                        tr=[[round(float(d['trail'][i][0]),5),round(float(d['trail'][i][1]),5)] for i in ok]
+                        if len(tr)>=2:
+                            body['trail']=tr
+                            alts=d.get('trailAlt') if isinstance(d.get('trailAlt'),list) and len(d['trailAlt'])==len(d['trail']) else None
+                            if alts:body['trailAlt']=[a if isinstance(a,int) and not isinstance(a,bool) and -2000<=a<=90000 else None for a in (alts[i] for i in ok)]
                     # 4.23.0 (owner 6 Nov 09:40): generic journey - one sentence and the stops in order, each done / here / due
                     if isinstance(d.get('summary'),str) and d['summary'].strip():body['summary']=d['summary'][:200]
                     for k in ('doing','progress'):                     # 4.33.0: what a plane is doing, how far along it is
