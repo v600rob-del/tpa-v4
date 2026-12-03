@@ -516,8 +516,31 @@ function planeTurn(e,hd){if(e.variant==='ground-twr')return '';
 // 4.125.0 (Rob 3 Dec 13:50 "planes spinning"): an icon's angle is eased by the browser (a short CSS transition), and a
 // plane crossing north (359° -> 1°) was eased the long way round: a full spin. The angle given to each icon is now the
 // one nearest its last angle (1° becomes 361°), so every change of heading is turned the short way.
-function turnShortWay(pin,deg){if(deg==null||!Number.isFinite(deg))return deg;
-  const prev=pin.rot;const out=prev==null?deg:prev+((((deg-prev)%360)+540)%360-180);pin.rot=out;return out;}
+// 4.126.0 (Rob 3 Dec 14:08 "loads of planes span at the same time", 14:09 "it looks amateur"; measured 14:10-14:12: every
+// plane is updated about every 20 s, and in one minute 87 headings changed by over 30° between updates - real turns by
+// circling light aircraft, gliders, trainers, helicopters and airliners lining up - so dozens of icons swung round together
+// at each update; predicting the turn barely helped (42 of 193 turns still over 30° out)). The icon now TURNS to its new
+// heading at a rate an aircraft could fly - up to TURN_FAST (small planes, helicopters, gliders, military) or TURN_SLOW
+// (airliners and other big planes) degrees a second - the short way round, instead of snapping.
+const TURN_FAST=25,TURN_SLOW=10,SLOW_KINDS=new Set(['airliner','widebody','cargo','turboprop','bizjet']);
+const TURNING=new Set();let turnRaf=0;
+function turnShortWay(pin,deg,e){if(deg==null||!Number.isFinite(deg))return deg;
+  pin.e=e||pin.e;
+  if(pin.rot==null||REDUCED){pin.rot=deg;pin.rotTarget=deg;return deg;}
+  const want=pin.rot+((((deg-pin.rot)%360)+540)%360-180);
+  pin.rotTarget=want;pin.rotRate=e&&(e.variant==null||SLOW_KINDS.has(e.variant))?TURN_SLOW:TURN_FAST;
+  if(Math.abs(want-pin.rot)<=0.5){pin.rot=want;return want;}
+  if(!TURNING.has(pin)){TURNING.add(pin);pin.rotAt=performance.now();}
+  if(!turnRaf)turnRaf=requestAnimationFrame(turnFrame);
+  return pin.rot;}
+// every frame, only the icons that are part-way through a turn: each turns towards its new heading at its rate
+function turnFrame(t){turnRaf=0;
+  for(const pin of TURNING){const dt=Math.min(0.1,Math.max(0,(t-(pin.rotAt??t))/1000));pin.rotAt=t;
+    const d=pin.rotTarget-pin.rot,step=pin.rotRate*dt;pin.rot=Math.abs(d)<=step?pin.rotTarget:pin.rot+Math.sign(d)*step;
+    const img=pin.b&&pin.b.isConnected?pin.b.querySelector('svg,.plane-pic'):null;
+    if(img&&pin.e)img.style.transform=img.classList.contains('plane-pic')?planeTurn(pin.e,pin.rot):'rotate('+pin.rot+'deg)';
+    if(pin.rot===pin.rotTarget||!img)TURNING.delete(pin);}
+  if(TURNING.size)turnRaf=requestAnimationFrame(turnFrame);}
 // 4.39.0 (owner 11 Nov 13:04, traffic: incident markers and roadworks happening now): TPA's own road-sign style icons,
 // drawn here (no outside pictures): warning triangles for incidents, the red ring for a closed road.
 // 4.121.0 (Rob 3 Dec 11:58): ten more of his type pictures - H135, AW139, Merlin, KC-135, Voyager, P-8, Phenom, C-130, F-35, Viking
@@ -1333,7 +1356,7 @@ function markers(){
     if(!pin){const b=document.createElement('button');b.type='button';pin={b,art:''};pins.set(k,pin);markerLayer.append(b);}
     const b=pin.b;pin.e=e;pin.lat=pos.lat;pin.lon=pos.lon;pin.active=active;
     if(pin.art!==art){b.replaceChildren(buildArtwork(e));pin.art=art;pin.ft=undefined;}
-    if(e.component==='air'){const svg=b.querySelector('svg,.plane-pic'),hd=turnShortWay(pin,headingNow(e,now)),rot=KIDS?kidFlip(e):svg?.classList?.contains('plane-pic')?planeTurn(e,hd):hd!=null?'rotate('+hd+'deg)':'';   // 4.92.0: hd
+    if(e.component==='air'){const svg=b.querySelector('svg,.plane-pic'),hd=turnShortWay(pin,headingNow(e,now),e),rot=KIDS?kidFlip(e):svg?.classList?.contains('plane-pic')?planeTurn(e,hd):hd!=null?'rotate('+hd+'deg)':'';   // 4.92.0: hd
       if(svg&&svg.style.transform!==rot)svg.style.transform=rot;
       // 4.84.0: height shadow, only touched when the height changes
       const ft=!KIDS&&typeof e.altFt==='number'&&e.altFt>=0?e.altFt:null;
