@@ -432,10 +432,14 @@ const MENU_PIC=Object.freeze({...PIC_ICON,air:'/assets/planes/airliner.webp'}); 
 // 4.36.0 (owner 11 Nov 00:09-00:11: his own glossy top-down plane icons, "all central to the icon to allow for rotation"):
 // the kind (air engine "variant") -> his picture; a kind the page does not know keeps the stand-in drawing. A plane whose
 // kind is not known shows the airliner. Balloons stay upright (they point no particular way).
+// 4.120.0 (Rob 3 Dec 11:30: "not all helicopters are the chinook yet use that icon"; ticked 11:37 A and B): a military
+// helicopter with no top-down shape of its own gets Rob's ordinary helicopter icon in military green (milhelicopter.webp, made
+// from helicopter.webp: body recoloured, rotors kept), and in the box the ordinary helicopter picture as "Typical helicopter".
+// The Chinook (milheli) is only for Chinooks now: they have their own shape on the map (CH47) and their own box picture.
 const PLANE_PIC=Object.freeze({airliner:'airliner',widebody:'widebody',turboprop:'turboprop',bizjet:'bizjet',light:'light',
   helicopter:'helicopter',cargo:'cargo',glider:'glider',balloon:'balloon','mil-fighter':'fighter',
   // 4.37.0 (owner 11 Nov 00:32, his second ten): military and emergency services; other military (trainers) the light aircraft
-  'mil-tanker':'tanker','mil-transport':'miltransport','mil-helicopter':'milheli','mil-surveillance':'surveillance',military:'light',
+  'mil-tanker':'tanker','mil-transport':'miltransport','mil-helicopter':'milhelicopter','mil-surveillance':'surveillance',military:'light',
   'mil-tiltrotor':'miltransport',tiltrotor:'turboprop',gyroplane:'light',   // 4.95.0 (air 0.11.0 kinds; normally drawn as shapes)
   police:'policeheli',ambulance:'ambulanceheli',coastguard:'coastguardheli','police-plane':'policeplane','ambulance-plane':'ambulanceplane',
   'coastguard-plane':'coastguardplane','ground-emer':'icon-emer','ground-gnd':'icon-gnd','ground-twr':'icon-twr'});   // 4.45.0
@@ -511,7 +515,7 @@ const PLANE_PHOTOS=new Set(['chinook','a400m','c17','c5m','falcon900','a320','b7
 const PLANE_KIND_PHOTOS={airliner:['airliner','Typical airliner'],widebody:['widebody','Typical large airliner'],
   turboprop:['turboprop','Typical propeller airliner'],bizjet:['bizjet','Typical business jet'],light:['light','Typical light aircraft'],
   helicopter:['helicopter','Typical helicopter'],cargo:['cargo','Typical cargo plane'],'mil-transport':['miltransport','Typical military transport'],
-  glider:['glider','Typical glider'],'mil-helicopter':['milheli','Typical military helicopter'],police:['police','Typical police helicopter'],
+  glider:['glider','Typical glider'],'mil-helicopter':['helicopter','Typical helicopter'],police:['police','Typical police helicopter'],
   ambulance:['ambulance','Typical air ambulance'],coastguard:['coastguard','Typical coastguard helicopter']};
 const TRI='<path d="M16 2.5 30.5 28H1.5Z" fill="#c8102e"/><path d="M16 8.2 25.6 25H6.4Z" fill="#fff"/>';
 const ROAD_ART={

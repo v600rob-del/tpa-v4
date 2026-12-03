@@ -39,7 +39,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.14.1'
+ENGINE_VERSION = '0.14.2'
 COMPONENT = 'air'
 CONTRACT = '1.0'
 ADSBLOL_POINT = 'https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}'
@@ -1351,7 +1351,11 @@ SPOT_RARE = {'A3ST': 'Airbus Beluga', 'A337': 'Airbus BelugaXL', 'A124': 'Antono
              'SGUP': 'Aero Spacelines Super Guppy', 'B74S': 'Boeing 747SP', 'DC10': 'McDonnell Douglas DC-10',
              'IL62': 'Ilyushin Il-62', 'T154': 'Tupolev Tu-154', 'T204': 'Tupolev Tu-204'}
 SPOT_HIGH_FT = 55_000           # higher than airliners and business jets go (U-2, Global Hawk, balloons)
-SPOT_MIL_ORDER = ('mil-fighter', 'mil-tanker', 'mil-transport', 'mil-surveillance', 'mil-tiltrotor', 'mil-helicopter', 'military')
+SPOT_MIL_ORDER = ('mil-fighter', 'mil-tanker', 'mil-transport', 'mil-surveillance', 'mil-tiltrotor', 'mil-helicopter')
+# 0.14.2 (Rob 3 Dec 11:37, ticked "Exciting ones only"): about 30 of 40 military planes up were RAF trainers (Tutor, Prefect,
+# Juno helicopters), so green rings covered England. Spotlight now keeps fast jets, tankers, transports, spy and patrol
+# planes, tiltrotors and the big helicopters below; trainers and other military stay under the Military button.
+SPOT_BIG_HELIS = {'H47', 'EH10', 'H64', 'PUMA', 'AS32', 'H60', 'S70', 'NH90', 'LYNX', 'MI8', 'MI17', 'H53', 'S61', 'CH53', 'A129'}
 SPOT_AREA = (49.8, -8.7, 61.0, 2.1)   # south, west, north, east: the UK and its seas, for the "Up right now" list
 SPOT_MAX = 40                   # rows in the list (the counts are always the full ones)
 SPOT_LIST = {'at': None, 'list': [], 'counts': {}}
@@ -1395,13 +1399,13 @@ def spot_of(a) -> tuple:
         return 'rare', 'Balloon or airship', 1
     if a.get('category') == 'B7':
         return 'rare', 'Space vehicle', 1
-    if kind in ('tiltrotor', 'gyroplane'):
+    if kind == 'tiltrotor':                 # 0.14.2 (Rob 11:37): gyroplanes are common enough in the UK - not rare
         return 'rare', KIND_WORDS[kind], 2
     alt = a.get('alt')
     if not a.get('ground') and isinstance(alt, int) and SPOT_HIGH_FT <= alt <= 90_000:
         return 'rare', f'Flying very high ({alt:,} ft)', 2
-    if a.get('military') or kind.startswith('mil'):
-        k = kind if kind in SPOT_MIL_ORDER else 'military'
+    if kind in SPOT_MIL_ORDER and (kind != 'mil-helicopter' or t in SPOT_BIG_HELIS):
+        k = kind
         name = _type_name(a)
         return 'military', (KIND_WORDS[k] + (' · ' + name if name else ''))[:60], 1 + SPOT_MIL_ORDER.index(k)
     return '', '', 0

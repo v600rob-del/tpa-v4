@@ -696,7 +696,7 @@ body.sat-on .leaflet-pane.leaflet-satPhotos-pane{background:#0b1220}
 .marker-layer .review-pin.air.spot-historic{--spot:#e2a72e}
 .marker-layer .review-pin.air.spot-rare{--spot:#b678ff}
 .marker-layer .review-pin.air.spot-military{--spot:#97c23c}
-.marker-layer .review-pin.air.spot::before{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--spot);
+.marker-layer .review-pin.air.spot::before{content:'';position:absolute;inset:3px;   /* 4.120.0 (Rob ticked 'Tighter ring'): hugs the plane, was -3px */border-radius:50%;border:2px solid var(--spot);
   box-shadow:0 0 7px 1px var(--spot),inset 0 0 5px var(--spot);opacity:.85;pointer-events:none}
 .marker-layer .review-pin.air.spot.selected-pin::before{opacity:.5}
 .spot-tag{display:block;margin:2px 0 4px;font-weight:700;font-size:12px}
