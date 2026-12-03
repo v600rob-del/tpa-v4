@@ -61,7 +61,7 @@ def app_page(raw, query, path=''):
     return raw
 
 
-HQ_VERSION = '4.123.0'   # 4.123.0: full plane tracks coloured by height (preview ?track=1); 4.122.0: microlights drawn as light aircraft; 4.121.0: ten more plane box pictures (Rob 3 Dec); 4.120.0: no Chinook for other military helicopters, tighter Spotlight ring; 4.119.0: Spotlight preview (?spotlight=1); 4.114.1: bustimes.org credit (site-config only); 4.115.0: real photos open bigger on a click; 4.115.1: no text over small photos; 4.116.0: Flickr search link for a bus; 4.117.0: cream preview ?cream=1; 4.118.0: cream for everyone
+HQ_VERSION = '4.123.1'   # 4.123.1: trail gaps dashed; 4.123.0: full plane tracks coloured by height (preview ?track=1); 4.122.0: microlights drawn as light aircraft; 4.121.0: ten more plane box pictures (Rob 3 Dec); 4.120.0: no Chinook for other military helicopters, tighter Spotlight ring; 4.119.0: Spotlight preview (?spotlight=1); 4.114.1: bustimes.org credit (site-config only); 4.115.0: real photos open bigger on a click; 4.115.1: no text over small photos; 4.116.0: Flickr search link for a bus; 4.117.0: cream preview ?cream=1; 4.118.0: cream for everyone
 TILES_DIR = os.environ.get('TPA_HQ_TILES_DIR', '').strip()   # 4.56.0: tests only
 # 4.89.0 (Rob 18 Nov 18:17-18:31, "Find Geoff"): one Geoff bus per nation each day, picked from the bus engine's
 # published city files (read only; the bus engine is not asked anything). See geoff.py.

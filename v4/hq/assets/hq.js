@@ -1215,16 +1215,22 @@ function colourRuns(ll){
   // a smoothed point k stands for about point k*(total-1)/(ll.length-1) of what was smoothed: the reports (heights known), then
   // the icon's own path since it was selected (now)
   const altAt=k=>{if(!A||!n)return null;const f=k*(total-1)/Math.max(1,ll.length-1);return f<cut-0.5?A[Math.max(0,Math.min(n-1,Math.round(f)))]:(now??A[n-1]);};
+  // 4.123.1 (live check 13:27, Hawk VYT49: not heard for 137 km while low over the hills, so the trail drew a straight line
+  // across as if we knew the way): a stretch with no reports (a smoothed piece over GAP_M long, i.e. about 20 km or more
+  // between reports) is drawn dashed and faint, as ADS-B Exchange does, so it reads as "not heard here"
+  const GAP_M=9000,c0=Math.cos((ll[0]?.[0]||54)*Math.PI/180);
+  const far=(p,q)=>Math.hypot((q[0]-p[0])*111195,(q[1]-p[1])*111195*c0)>GAP_M;
   const runs=[];let cur=null;
-  for(let k=0;k<ll.length;k++){const c=altColour(k<ll.length-1?altAt(k):now??(A?A[n-1]:null));
-    if(!cur||cur.c!==c){if(cur)cur.pts.push(ll[k]);cur={c,pts:[ll[k]]};runs.push(cur);}else cur.pts.push(ll[k]);}
+  for(let k=0;k<ll.length;k++){const c=altColour(k<ll.length-1?altAt(k):now??(A?A[n-1]:null)),gap=k<ll.length-1&&far(ll[k],ll[k+1]);
+    if(!cur||cur.c!==c||cur.gap!==gap){if(cur)cur.pts.push(ll[k]);cur={c,gap,pts:[ll[k]]};runs.push(cur);}else cur.pts.push(ll[k]);}
   return runs.filter(r=>r.pts.length>=2);}
 function setTrail(ll){
   if(!TRACK_ON||!TRAIL.alts){TRAIL.line.setLatLngs(ll);return;}
   const head=ll.slice(0,-1),tip=ll.slice(-2);
   if(TRAIL.partsFor!==TRAIL.base||!TRAIL.parts){
     if(TRAIL.parts)TRAIL.parts.forEach(p=>p.remove());
-    TRAIL.parts=colourRuns(head).map(r=>L.polyline(r.pts,{color:r.c,weight:3.5,opacity:.95,interactive:false,className:'plane-trail plane-trail-colour',renderer:TRAIL.svg}).addTo(map));
+    TRAIL.parts=colourRuns(head).map(r=>L.polyline(r.pts,{color:r.c,weight:r.gap?2.5:3.5,opacity:r.gap?.55:.95,dashArray:r.gap?'3 7':null,interactive:false,
+      className:'plane-trail plane-trail-colour'+(r.gap?' plane-trail-gap':''),renderer:TRAIL.svg}).addTo(map));
     TRAIL.partsFor=TRAIL.base;}
   const now=currentEntity(state.selected||{})?.altFt;
   TRAIL.line.setStyle({color:altColour(now??TRAIL.alts[TRAIL.alts.length-1]),weight:3.5,opacity:.95});TRAIL.line.setLatLngs(tip);
