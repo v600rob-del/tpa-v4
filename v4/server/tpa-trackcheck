@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""tpa-trackcheck - LOOK-ONLY: is FlyItalyADSB's per-plane history good enough for ADS-B Exchange-style trails?
+
+Rob 3 Dec 2026 12:25 (Hawk POISN21 trail with a sharp V and long straight lines): "the trails aren't looking as good as adsb".
+Measured: our trail had 6 points in 10 minutes, up to 10 km apart (one point per report we collect, every 10 s at best, and
+fewer for planes heard only now and then). FlyItalyADSB documents GET /v2/history/{icao}/{date}: "Full track (position,
+altitude, speed, heading) for one aircraft on one day". Before building anything this asks it for a few planes flying now
+and reports: does it answer for our key, how big and slow is it, how many points, how far apart in time and distance, and
+how old the newest point is. At most 3 requests (counted in our FlyItalyADSB month like any other). Changes nothing; never
+prints the key.
+
+  sudo python3 -B -u tpa-trackcheck [hex ...]
+"""
+import json
+import math
+import sys
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+ENV_FILE = '/etc/tpa/air.env'
+ENGINE = 'http://127.0.0.1:8783'
+URL = 'https://api.flyitalyadsb.com/v2/history/{hex}/{date}'
+MAX_REQUESTS = 3
+
+
+def say(text=''):
+    print(text, flush=True)
+
+
+def key_from(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            for line in f:
+                if line.startswith('TPA_FLYITALY_API_KEY='):
+                    return line.split('=', 1)[1].strip().strip('"\'')
+    except OSError:
+        return None
+    return None
+
+
+def local(path):
+    with urlopen(ENGINE + path, timeout=10) as r:
+        return json.loads(r.read())
+
+
+def metres(a, b):
+    lat1, lon1, lat2, lon2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    x = (lon2 - lon1) * math.cos((lat1 + lat2) / 2)
+    return 6371000 * math.hypot(x, lat2 - lat1)
+
+
+def median(xs):
+    xs = sorted(xs)
+    return xs[len(xs) // 2] if xs else None
+
+
+def points_of(payload):
+    """Find the list of track points, whatever the shape: a list of lists/dicts, or a dict holding one."""
+    if isinstance(payload, list):
+        return payload, 'top-level list'
+    if isinstance(payload, dict):
+        for k in ('trace', 'track', 'positions', 'points', 'data', 'history', 'ac'):
+            if isinstance(payload.get(k), list):
+                return payload[k], f"'{k}'"
+        for k, v in payload.items():
+            if isinstance(v, list) and v and isinstance(v[0], (list, dict)):
+                return v, f"'{k}'"
+    return [], 'not found'
+
+
+def read_point(p, base_ts):
+    """(time, lat, lon) from a point, for the common layouts: readsb trace [secs, lat, lon, ...] or a dict."""
+    if isinstance(p, list) and len(p) >= 3 and all(isinstance(v, (int, float)) for v in p[:3]):
+        t = p[0] + (base_ts or 0) if p[0] < 1e8 else p[0]
+        return t, p[1], p[2]
+    if isinstance(p, dict):
+        lat = p.get('lat', p.get('latitude'))
+        lon = p.get('lon', p.get('lng', p.get('longitude')))
+        t = p.get('timestamp', p.get('time', p.get('ts', p.get('t'))))
+        if isinstance(t, str):
+            try:
+                from datetime import datetime
+                t = datetime.fromisoformat(t.replace('Z', '+00:00')).timestamp()
+            except ValueError:
+                t = None
+        if isinstance(t, (int, float)) and t > 1e12:
+            t = t / 1000
+        if isinstance(lat, (int, float)) and isinstance(lon, (int, float)):
+            return t, lat, lon
+    return None
+
+
+def main():
+    say('===== COPY BACK FROM HERE =====')
+    say(f'tpa-trackcheck (look-only), {time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())} UTC')
+    key = key_from(sys.argv[-1] if len(sys.argv) > 1 and sys.argv[-1].startswith('/') else ENV_FILE)
+    if not key:
+        say('No FlyItalyADSB key found in ' + ENV_FILE + ' (run with sudo).')
+        say('===== COPY BACK TO HERE =====')
+        return
+    asked = [a.lower().lstrip('~') for a in sys.argv[1:] if not a.startswith('/')]
+    say('Choosing planes from our own air engine…')
+    try:
+        frame = local('/snapshot?west=-8&south=49.8&east=2&north=59')
+    except Exception as exc:  # noqa: BLE001
+        say(f'Could not ask our air engine: {type(exc).__name__}')
+        frame = {'entities': []}
+    ents = [e for e in frame.get('entities', []) if (e.get('motion') or {}).get('speedMps')]
+    mil = [e for e in ents if str(e.get('variant', '')).startswith('mil-fighter')]
+    jets = sorted(ents, key=lambda e: -(e['motion'].get('speedMps') or 0))
+    chosen = asked[:MAX_REQUESTS] or []
+    for e in mil[:1] + jets:
+        h = e['id'][4:]
+        if len(chosen) >= MAX_REQUESTS:
+            break
+        if h not in chosen:
+            chosen.append(h)
+    date = time.strftime('%Y-%m-%d', time.gmtime())
+    headers = {'User-Agent': 'TPA-trackcheck (+mailto:tpaprojectuk@gmail.com)', 'Accept': 'application/json', 'X-Api-Key': key}
+    for n, hexid in enumerate(chosen, 1):
+        say()
+        ours = None
+        try:
+            d = local('/details?id=air:' + hexid)
+            ours = len(d.get('trail') or [])
+            who = next((r['value'] for r in d.get('rows', []) if r['label'] in ('Flight', 'Registration')), '')
+            how = next((r['value'] for r in d.get('rows', []) if r['label'] == 'Position from'), '')
+        except Exception:  # noqa: BLE001
+            who, how = '', ''
+        say(f'[{n}/{len(chosen)}] {hexid.upper()} {who} ({how or "?"}) - our trail now: {ours} points in the last 10 min')
+        t0 = time.time()
+        try:
+            with urlopen(Request(URL.format(hex=hexid, date=date), headers=headers), timeout=25) as r:
+                raw = r.read(30_000_000)
+                status, ctype = r.status, r.headers.get('Content-Type', '')
+                limits = {k: v for k, v in r.headers.items() if 'limit' in k.lower() or 'remaining' in k.lower()}
+        except HTTPError as exc:
+            say(f'   FlyItalyADSB answered HTTP {exc.code} in {time.time() - t0:.1f} s: {exc.read(200)!r}')
+            continue
+        except (URLError, TimeoutError, OSError) as exc:
+            say(f'   No answer: {type(exc).__name__}')
+            continue
+        say(f'   HTTP {status}, {len(raw) // 1024} KB, {time.time() - t0:.1f} s, {ctype}; limits: {limits or "none shown"}')
+        try:
+            payload = json.loads(raw)
+        except ValueError:
+            say('   Not JSON. First 200 characters: ' + raw[:200].decode('utf-8', 'replace'))
+            continue
+        if isinstance(payload, dict):
+            say('   Top-level keys: ' + ', '.join(f'{k} ({type(v).__name__}{"[" + str(len(v)) + "]" if isinstance(v, (list, dict)) else ""})' for k, v in list(payload.items())[:15]))
+        pts, where = points_of(payload)
+        say(f'   Track points: {len(pts)} (in {where})')
+        if not pts:
+            continue
+        say('   First point: ' + json.dumps(pts[0])[:300])
+        say('   Last point:  ' + json.dumps(pts[-1])[:300])
+        base = payload.get('timestamp') if isinstance(payload, dict) and isinstance(payload.get('timestamp'), (int, float)) else None
+        read = [x for x in (read_point(p, base) for p in pts) if x]
+        timed = [x for x in read if isinstance(x[0], (int, float))]
+        if len(timed) >= 2:
+            now = time.time()
+            last10 = [x for x in timed if now - x[0] <= 600]
+            gaps_t = [b[0] - a[0] for a, b in zip(last10, last10[1:])]
+            gaps_m = [metres(a[1:], b[1:]) for a, b in zip(last10, last10[1:])]
+            say(f'   Covers {time.strftime("%H:%M:%S", time.gmtime(timed[0][0]))} to {time.strftime("%H:%M:%S", time.gmtime(timed[-1][0]))} UTC;'
+                f' newest point {now - timed[-1][0]:.0f} s old')
+            say(f'   Last 10 minutes: {len(last10)} points; time between points median {median(gaps_t) or 0:.1f} s, longest {max(gaps_t or [0]):.0f} s;'
+                f' distance median {median(gaps_m) or 0:.0f} m, longest {max(gaps_m or [0]):.0f} m')
+        else:
+            say(f'   Could not read times from the points ({len(read)} positions readable).')
+    say()
+    say(f'{len(chosen)} request(s) made to FlyItalyADSB. Nothing changed.')
+    say('===== COPY BACK TO HERE =====')
+
+
+if __name__ == '__main__':
+    main()
