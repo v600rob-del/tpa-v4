@@ -511,7 +511,13 @@ function planeTurn(e,hd){if(e.variant==='ground-twr')return '';
   if(hd!=null&&hd!==e.position?.headingDeg)e={...e,position:{...e.position,headingDeg:hd}};
   // 4.45.0: the owner's van and fire engine icons are drawn front-down, so they turn half a turn further
   const extra=e.variant==='ground-emer'||e.variant==='ground-gnd'?180:0;
-  return e.variant!=='balloon'&&e.position?.headingDeg!=null?'rotate('+((e.position.headingDeg+extra)%360)+'deg)':'';}
+  // 4.125.0: no "% 360" here - the angle comes in already unwrapped (see turnShortWay), so the icon turns the short way
+  return e.variant!=='balloon'&&e.position?.headingDeg!=null?'rotate('+(e.position.headingDeg+extra)+'deg)':'';}
+// 4.125.0 (Rob 3 Dec 13:50 "planes spinning"): an icon's angle is eased by the browser (a short CSS transition), and a
+// plane crossing north (359° -> 1°) was eased the long way round: a full spin. The angle given to each icon is now the
+// one nearest its last angle (1° becomes 361°), so every change of heading is turned the short way.
+function turnShortWay(pin,deg){if(deg==null||!Number.isFinite(deg))return deg;
+  const prev=pin.rot;const out=prev==null?deg:prev+((((deg-prev)%360)+540)%360-180);pin.rot=out;return out;}
 // 4.39.0 (owner 11 Nov 13:04, traffic: incident markers and roadworks happening now): TPA's own road-sign style icons,
 // drawn here (no outside pictures): warning triangles for incidents, the red ring for a closed road.
 // 4.121.0 (Rob 3 Dec 11:58): ten more of his type pictures - H135, AW139, Merlin, KC-135, Voyager, P-8, Phenom, C-130, F-35, Viking
@@ -1327,7 +1333,7 @@ function markers(){
     if(!pin){const b=document.createElement('button');b.type='button';pin={b,art:''};pins.set(k,pin);markerLayer.append(b);}
     const b=pin.b;pin.e=e;pin.lat=pos.lat;pin.lon=pos.lon;pin.active=active;
     if(pin.art!==art){b.replaceChildren(buildArtwork(e));pin.art=art;pin.ft=undefined;}
-    if(e.component==='air'){const svg=b.querySelector('svg,.plane-pic'),hd=headingNow(e,now),rot=KIDS?kidFlip(e):svg?.classList?.contains('plane-pic')?planeTurn(e,hd):hd!=null?'rotate('+hd+'deg)':'';   // 4.92.0: hd
+    if(e.component==='air'){const svg=b.querySelector('svg,.plane-pic'),hd=turnShortWay(pin,headingNow(e,now)),rot=KIDS?kidFlip(e):svg?.classList?.contains('plane-pic')?planeTurn(e,hd):hd!=null?'rotate('+hd+'deg)':'';   // 4.92.0: hd
       if(svg&&svg.style.transform!==rot)svg.style.transform=rot;
       // 4.84.0: height shadow, only touched when the height changes
       const ft=!KIDS&&typeof e.altFt==='number'&&e.altFt>=0?e.altFt:null;

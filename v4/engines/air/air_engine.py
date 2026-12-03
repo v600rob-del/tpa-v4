@@ -39,7 +39,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.15.0'
+ENGINE_VERSION = '0.15.1'
 COMPONENT = 'air'
 CONTRACT = '1.0'
 ADSBLOL_POINT = 'https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}'
@@ -559,10 +559,17 @@ def turn_rate(a):
     src = a.get('source') or ''
     if a.get('ground') or not (src.startswith('adsb') or src.startswith('adsr')):
         return None                                # placed by ground receivers (MLAT) or other: straight on
+    # 0.15.1 (Rob 3 Dec 13:50 "planes spinning"; measured: a Boeing 777 (KLM686) and BA 777 (BAW82P) turned on the map at
+    # 7.8-8° a second, an ATR at 7.8 - the map carried that for up to TURN_SECONDS (15 s), over 100°, then the next report
+    # snapped them back). A turn rate is only used when it is one this kind of aircraft can really fly: airliners and other
+    # fixed-wing planes about 3.5° a second (a standard turn is 3), helicopters 6, fast jets 8. Anything faster is a bad
+    # reading: carried on straight instead.
+    kind = plane_kind(a)[0]
+    most = TURN_MAX if kind == 'mil-fighter' else 6.0 if ('heli' in kind or kind in ('police', 'ambulance', 'coastguard')) else 3.5
     own = a.get('turnRate')
-    if own is not None and abs(own) <= TURN_MAX:
+    if own is not None and abs(own) <= most:
         r = own
-    elif a.get('seenTurn') is not None:
+    elif a.get('seenTurn') is not None and abs(a['seenTurn'] / 2) <= most:
         r = a['seenTurn'] / 2
     else:
         return None
