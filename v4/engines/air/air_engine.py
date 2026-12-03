@@ -39,7 +39,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.15.1'
+ENGINE_VERSION = '0.16.0'
 COMPONENT = 'air'
 CONTRACT = '1.0'
 ADSBLOL_POINT = 'https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}'
@@ -158,7 +158,21 @@ def calm_check(src: str, now: float) -> None:
 # spreads the rest over what is left of the month: every request is counted (kept on disk, so a restart does not
 # forget), and the pace is (requests per round) x (seconds left in the month) / (requests left). Quiet hours, when
 # nobody is watching, are saved up and let the pace quicken later - never faster than FLY_POLL_SECONDS a round.
-BUDGET = {'month': '', 'used': 0, 'savedUsed': 0}
+BUDGET = {'month': '', 'used': 0, 'savedUsed': 0, 'watched': 0.0, 'since': 0.0}
+# 0.16.0 (Rob 3 Dec 15:24-16:13: since 1 Dec planes came every ~19 s against ~10-12 s in November, because the new month's
+# allowance was spread as if someone watched around the clock; and a visitor arriving after a quiet spell was handed
+# positions minutes or hours old, so planes hung, then slid and swung round when fresh ones came):
+# - the pace is set from how much of the time planes are really watched this month (watchedShare, counted on disk with
+#   the budget, a small margin added), after setting aside what the quiet-time refresh below will use. Still never more
+#   than the month's budget: every request is counted, and the pace slows by itself if the month runs ahead.
+# - while nobody watches, the UK circles are refreshed every IDLE_FRESH_SECONDS (FlyItalyADSB only, never the backup, and
+#   none in the last 3% of the month's budget), so the first visitor gets positions under a minute old and a fresh round
+#   straight away.
+_idle_raw = os.environ.get('TPA_AIR_IDLE_FRESH_SECONDS', '0' if _fly_test else '45').strip()   # 0 = off (tests: off unless set)
+IDLE_FRESH_SECONDS = 0 if _idle_raw in ('', '0') else max(1 if _fly_test else 20, int(_idle_raw))
+WATCH_LEARN_SECONDS = 6 * 3600      # until this much of the month has passed, assume planes are watched all the time
+WATCH_MARGIN = (1.05, 0.02)         # watched share used = measured x 1.05 + 0.02 (never above 1)
+IDLE_RESERVE = 0.03                 # no quiet-time refresh in the last 3% of the month's budget
 
 
 def month_now(now=None):
@@ -171,6 +185,11 @@ def budget_file():
     return os.path.join(DATA_DIR, 'flyitaly-budget.json') if DATA_DIR else ''
 
 
+def month_start(now=None) -> float:
+    t = time.gmtime(now if now is not None else time.time())
+    return float(calendar.timegm((t.tm_year, t.tm_mon, 1, 0, 0, 0, 0, 0, 0)))
+
+
 def budget_load() -> None:
     path = budget_file()
     try:
@@ -178,6 +197,14 @@ def budget_load() -> None:
             saved = json.load(f)
         if isinstance(saved, dict) and isinstance(saved.get('used'), int) and isinstance(saved.get('month'), str):
             BUDGET.update(month=saved['month'][:7], used=max(0, saved['used']), savedUsed=max(0, saved['used']))
+            now, start = time.time(), month_start()
+            if isinstance(saved.get('watched'), (int, float)) and isinstance(saved.get('since'), (int, float)) and saved['since'] >= start:
+                BUDGET.update(watched=max(0.0, float(saved['watched'])), since=float(saved['since']))
+            elif BUDGET['month'] == month_now()[0]:
+                # 0.16.0: a file from before the watched-time count: the requests already used at the old even pace give
+                # roughly how long planes were watched (the old pace spread the budget over the whole month).
+                _, end = month_now()
+                BUDGET.update(since=start, watched=min(max(0.0, now - start), BUDGET['used'] * (end - start) / max(1, FLY_BUDGET)))
     except (OSError, ValueError, TypeError):
         pass
 
@@ -189,7 +216,8 @@ def budget_save() -> None:
     try:
         tmp = path + '.tmp'
         with open(tmp, 'w') as f:
-            json.dump({'month': BUDGET['month'], 'used': BUDGET['used']}, f)
+            json.dump({'month': BUDGET['month'], 'used': BUDGET['used'], 'watched': round(BUDGET['watched'], 1),
+                       'since': BUDGET['since']}, f)
         os.replace(tmp, path)
         BUDGET['savedUsed'] = BUDGET['used']
     except OSError:
@@ -199,7 +227,7 @@ def budget_save() -> None:
 def budget_roll() -> None:
     month, _ = month_now()
     if BUDGET['month'] != month:
-        BUDGET.update(month=month, used=0)
+        BUDGET.update(month=month, used=0, watched=0.0, since=month_start())
         budget_save()
 
 
@@ -216,11 +244,28 @@ def budget_left() -> int:
     return FLY_BUDGET - BUDGET['used']
 
 
+def watched_share(now=None) -> float:
+    """0.16.0: the share of this month's time that planes have been watched, with a small margin. Call with LOCK held."""
+    now = now if now is not None else time.time()
+    budget_roll()
+    since = BUDGET['since'] or month_start(now)
+    elapsed = now - since
+    if elapsed < WATCH_LEARN_SECONDS:
+        return 1.0
+    return max(0.05, min(1.0, BUDGET['watched'] / elapsed * WATCH_MARGIN[0] + WATCH_MARGIN[1]))
+
+
 def fly_pace() -> int:
-    """Call with LOCK held."""
+    """Call with LOCK held. 0.16.0: the budget left, less what the quiet-time refresh will use, spread over the time
+    planes are expected to be watched for the rest of the month."""
+    now = time.time()
     left = max(1, budget_left())
     _, month_end = month_now()
-    per_round = PER_ROUND * max(60.0, month_end - time.time()) / left
+    rest = max(60.0, month_end - now)
+    share = watched_share(now) if ALWAYS_ON else 1.0
+    idle = PER_ROUND * rest * (1 - share) / IDLE_FRESH_SECONDS if (ALWAYS_ON and IDLE_FRESH_SECONDS) else 0.0
+    spend = max(1.0, left - idle)
+    per_round = PER_ROUND * rest * share / spend
     return max(FLY_POLL_SECONDS, math.ceil(per_round))
 
 
@@ -725,6 +770,10 @@ def poller() -> None:
             with LOCK:
                 # 0.7.0 (owner 11 Nov): only while someone is looking at the map - no more asking all day and night.
                 viewed = now - STATE['lastDemandAt'] < DEMAND_WINDOW
+                budget_roll()
+                if viewed:                     # 0.16.0: watched time this month, for the pace
+                    BUDGET['watched'] += max(0.0, min(5.0, now - (STATE.get('tickAt') or now)))
+                STATE['tickAt'] = now
                 src = choose(now)
                 go = False
                 if viewed and src:
@@ -732,6 +781,10 @@ def poller() -> None:
                     errors = SRC[src]['consecutiveErrors']
                     wait = base * min(6, 2 ** max(0, errors - 1)) if errors else base
                     go = now - STATE['lastAttemptAt'] >= wait
+                elif (src == 'fly' and IDLE_FRESH_SECONDS and budget_left() > FLY_BUDGET * IDLE_RESERVE
+                      and not SRC['fly']['consecutiveErrors']):
+                    # 0.16.0: nobody watching - keep the positions fresh for the next visitor
+                    go = now - STATE['lastAttemptAt'] >= IDLE_FRESH_SECONDS
                 if go:
                     STATE['lastAttemptAt'] = now
             if go:
@@ -2176,7 +2229,8 @@ class Handler(BaseHTTPRequestHandler):
                                       'pausedForSeconds': max(0, round(v['cooldownUntil'] - now)), 'allowanceUsedUp': v['quota'],
                                       'requestsThisRun': v['requests'], 'pollingEverySeconds': pace(k)} for k, v in SRC.items()}
                 sources['FlyItalyADSB'].update(keyConfigured=bool(FLY_KEY), month=BUDGET['month'], usedThisMonth=BUDGET['used'],
-                                               monthlyBudget=FLY_BUDGET)
+                                               monthlyBudget=FLY_BUDGET, watchedShare=round(watched_share(now), 3),
+                                               quietRefreshSeconds=IDLE_FRESH_SECONDS)   # 0.16.0
                 world_day_roll(now)
                 world = {'usedToday': WORLD['usedToday'], 'dailyMax': WORLD_DAILY, 'placesKept': len(WORLD['places']),
                          'placesLookedAt': len(WORLD['wanted']), 'requestsThisRun': WORLD['requestsThisRun'],
