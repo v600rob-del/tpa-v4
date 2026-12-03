@@ -451,6 +451,7 @@ function planePic(e){if(e.component!=='air')return null;if(e.variant==null)retur
 // /assets/planes/SHAPES-LICENCE.txt) is drawn as that shape; everything else keeps Rob's own picture. The shapes file
 // is only asked for once planes with a type code arrive (about 48 KB, kept a day).
 let PLANE_SHAPES=null,planeShapesAsked=0;
+const GENERIC_CODES=new Set(['ULAC','SSDR','PULR','HYPR']);
 function planeShape(e){
   if(KIDS||e.component!=='air'||typeof e.typeCode!=='string'||isGround(e))return null;
   if(!PLANE_SHAPES){
@@ -460,6 +461,10 @@ function planeShape(e){
     return null;}
   // 4.93.0 (Rob 19 Nov 12:17-12:29): TPA's own shapes for military types the free set lacks; milCodes (A330, 737, King
   // Air, H135/H145, Tutor...) only for military planes - civil ones keep Rob's pictures, as he chose on 18 Nov
+  // 4.122.0 (Rob 3 Dec 12:08-12:12, microlight G-CBZH: a flexwing on the map, a fixed-wing plane in the box; chose "Same plain
+  // light aircraft"): the codes that only say "microlight" (or similar) do not say which kind, so no shape - Rob's light
+  // aircraft icon, matching the box's "Typical light aircraft"
+  if(GENERIC_CODES.has(e.typeCode))return null;
   const mil=PLANE_SHAPES.milCodes&&isMilitary(e)&&Object.hasOwn(PLANE_SHAPES.milCodes,e.typeCode)?PLANE_SHAPES.milCodes[e.typeCode]:null;
   const k=mil||(Object.hasOwn(PLANE_SHAPES.codes,e.typeCode)?PLANE_SHAPES.codes[e.typeCode]:null)
     ||({'mil-tiltrotor':'V22',tiltrotor:'V22',gyroplane:'GYRO'})[e.variant]||null;   // 4.95.0: by kind when the type has none

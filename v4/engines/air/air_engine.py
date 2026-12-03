@@ -39,7 +39,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.14.4'
+ENGINE_VERSION = '0.14.5'
 COMPONENT = 'air'
 CONTRACT = '1.0'
 ADSBLOL_POINT = 'https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}'
@@ -1238,7 +1238,9 @@ BIZJET = {'C25A', 'C25B', 'C25C', 'C25M', 'C501', 'C510', 'C525', 'C550', 'C560'
           'CL30', 'CL35', 'CL60', 'GL5T', 'GL6T', 'GL7T', 'GLEX', 'GLF4', 'GLF5', 'GLF6', 'G150', 'G280', 'E35L', 'E50P', 'E55P',
           'E545', 'E550', 'F2TH', 'F900', 'FA7X', 'FA8X', 'FA6X', 'FA50', 'LJ35', 'LJ40', 'LJ45', 'LJ60', 'LJ75', 'H25B', 'H25C',
           'PC24', 'PRM1', 'HDJT', 'SF50', 'BE40', 'ASTR', 'GALX'}
-LIGHT = {'C150', 'C152', 'C162', 'C170', 'C172', 'C177', 'C182', 'C206', 'C210', 'C208', 'PA18', 'PA22', 'PA24', 'PA28', 'P28A',
+# 0.14.5 (Rob 3 Dec 12:08, microlight G-CBZH): ULAC ("microlight") and SSDR (single-seat deregulated) are light aircraft;
+# a microlight that sent only its code had no kind at all, so the map drew it as an airliner
+LIGHT = {'ULAC', 'SSDR', 'C150', 'C152', 'C162', 'C170', 'C172', 'C177', 'C182', 'C206', 'C210', 'C208', 'PA18', 'PA22', 'PA24', 'PA28', 'P28A',
          'P28B', 'P28R', 'P28T', 'PA32', 'PA34', 'PA38', 'PA44', 'PA46', 'DA20', 'DA40', 'DA42', 'DA62', 'SR20', 'SR22', 'BE33',
          'BE35', 'BE36', 'BE55', 'BE58', 'BE9L', 'BE20', 'B350', 'PC12', 'TBM7', 'TBM8', 'TBM9', 'AA5', 'RV6', 'RV7', 'RV8', 'RV9',
          'RV10', 'C42', 'EV97', 'TOBA', 'TB20', 'TAMP', 'M20P', 'M20T', 'J3', 'CUB', 'DR40', 'AP22', 'P92', 'SIRA', 'G115'}
