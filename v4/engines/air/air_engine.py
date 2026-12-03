@@ -39,7 +39,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.14.3'
+ENGINE_VERSION = '0.14.4'
 COMPONENT = 'air'
 CONTRACT = '1.0'
 ADSBLOL_POINT = 'https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}'
@@ -1133,6 +1133,8 @@ def details(entity_id: str) -> dict:
     if kind:
         out['picture'] = kind
     photo = PHOTO_BY_CODE.get((a['type'] or known[5] or '').upper())
+    if kind == 'mil-tanker' and (a['type'] or known[5] or '').upper() in VOYAGER_CODES:
+        photo = 'voyager'                                          # 0.14.4: not the airliner picture
     if photo:
         out['photo'], out['photoName'] = photo, PHOTOS[photo][0]      # 0.8.1: TPA's own picture of the type
     add('Squawk', sq)
@@ -1250,7 +1252,7 @@ CARGO_AIRLINES = {'DHK', 'BCS', 'DAE', 'DHX', 'FDX', 'UPS', 'CLX', 'GTI', 'ABX',
 # ambulance/coastguard under a seperate filter"). Military by type code; emergency services by the callsigns the CAA gives
 # them (CAP 413 / SARG policy 130): Police UKP, Helimed HLE, Coastguard SRD, British Rescue SRG.
 MIL_FIGHTER = {'EUFI', 'F35', 'F35A', 'F35B', 'F35C', 'TOR', 'F16', 'F15', 'F15E', 'F18H', 'F18S', 'F22', 'HAWK', 'T45', 'RFAL', 'A10',
-               'JAS39', 'GRIF', 'M2000', 'M346', 'L39', 'F5', 'F4', 'MIR2', 'AJET', 'T38', 'F2', 'SU27', 'MG29'}
+               'JAS39', 'GRIF', 'M2000', 'M346', 'L39', 'F5', 'F4', 'MIR2', 'AJET', 'T38', 'F2', 'SU27', 'MG29', 'L159'}   # 0.14.4: L159 (Rob 12:00)
 MIL_TANKER = {'K35R', 'K35E', 'KC10', 'K46', 'KC46', 'A332', 'A3ST', 'MRTT', 'KC2', 'K767', 'B762'}
 MIL_TRANSPORT = {'A400', 'C17', 'C130', 'C30J', 'C295', 'CN35', 'C160', 'C5M', 'C5', 'C27J', 'KC39', 'C2', 'B462', 'B752', 'D228',
                  'BE20', 'B350', 'C750', 'GLF5', 'GLEX', 'A319', 'A320', 'A321', 'B737', 'B738', 'C40', 'C32', 'A124', 'IL76', 'C12'}
@@ -1292,6 +1294,12 @@ def plane_kind(a) -> tuple:
         return kind, KIND_WORDS[kind], 'from the aircraft database and its type code' if a.get('military') else 'from its type code'
     if species == 'G':
         return 'gyroplane', KIND_WORDS['gyroplane'], 'from its type code'
+    # 0.14.4 (Rob 3 Dec 12:00, L-159 COUGAR13 / G-DKND "showing as non military"): civil-registered fast jets flown by
+    # the companies that train the armed forces (adversary training) are not marked military in the database. A type that
+    # is only ever a fast jet or jet trainer is drawn and filtered as a military fast jet anyway, and the box says why.
+    # (L-39 left out: several fly in private hands as display jets.)
+    if not a.get('military') and t in MIL_FIGHTER and t != 'L39':
+        return 'mil-fighter', KIND_WORDS['mil-fighter'], 'from its type code (a fast jet type; civil registered, usually a company training the armed forces)'
     if a.get('military'):
         if cat == 'A7' or t in HELICOPTER or species == 'H':
             kind = 'mil-helicopter'
@@ -1505,7 +1513,16 @@ PHOTOS = {'a320': ('Airbus A320 family', ('A318', 'A319', 'A320', 'A321', 'A19N'
           'global': ('Bombardier Global', ('GLEX', 'GL5T', 'GL7T')),
           'falcon': ('Dassault Falcon 20', ('FA20',)),
           'texan': ('Beechcraft Texan T1', ('TEX2',)),
-          'l159': ('Aero L-159', ('L159',))}
+          'l159': ('Aero L-159', ('L159',)),
+          # 0.14.4 (Rob 3 Dec 11:58, "TPA Aircraft Next 10", from the 11:30 tidy-up: "some planes arent recognised, like
+          # military tankers, so there's no pic"). The Voyager picture is for military A330s only (see voyager_photo).
+          'h135': ('Airbus H135', ('EC35',)), 'aw139': ('Leonardo AW139', ('A139',)),
+          'merlin': ('AgustaWestland AW101 Merlin', ('EH10',)), 'kc135': ('Boeing KC-135 Stratotanker', ('K35R', 'K35E')),
+          'p8': ('Boeing P-8 Poseidon', ('P8',)), 'phenom': ('Embraer Phenom 100', ('E50P',)),
+          'c130': ('Lockheed C-130 Hercules', ('C30J', 'C130')), 'f35': ('Lockheed Martin F-35 Lightning II', ('F35', 'F35A', 'F35B', 'F35C')),
+          'viking': ('Grob G103 Viking glider', ('G103',)),
+          'voyager': ('Airbus A330 MRTT Voyager', ())}
+VOYAGER_CODES = {'A332', 'A333', 'A330', 'MRTT'}   # 0.14.4: an A330 that is a military tanker (kind mil-tanker)
 PHOTO_BY_CODE = {code: key for key, (_name, codes) in PHOTOS.items() for code in codes}
 
 # 0.8.1 (owner 11 Nov 16:16: "for the first couple of weeks a daily scan should be done, that way we can capture what aircraft
