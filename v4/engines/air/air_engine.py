@@ -1713,13 +1713,21 @@ PHOTOS = {'a320': ('Airbus A320 family', ('A318', 'A319', 'A320', 'A321', 'A19N'
           'c130': ('Lockheed C-130 Hercules', ('C30J', 'C130')), 'f35': ('Lockheed Martin F-35 Lightning II', ('F35', 'F35A', 'F35B', 'F35C')),
           'viking': ('Grob G103 Viking glider', ('G103',)),
           'voyager': ('Airbus A330 MRTT Voyager', ()),
-          # 0.16.1 (Rob 5 Dec 11:25, "TPA Aircraft Next 8": the most common types without their own picture in a live sample,
-          # helicopters first as police, air ambulance and coastguard aircraft show in Spotlight)
+          # 0.16.1 (Rob 5 Dec 11:25-11:59, "TPA Aircraft ... REBUILT": the most common types without their own picture in a
+          # live sample - helicopters first, as police, air ambulance and coastguard aircraft show in Spotlight - plus the
+          # Battle of Britain Memorial Flight, the Hunter, RC-135, Beluga XL and A340. Citation Excel and Lancaster held back
+          # for remakes: the Excel's tailplane sits part-way up the fin, the Lancaster needs its rear turret)
           'h145': ('Airbus H145', ('EC45',)), 's92': ('Sikorsky S-92', ('S92',)),
           'aw169': ('Leonardo AW169', ('A169',)), 'aw189': ('Leonardo AW189', ('A189',)),
-          'challenger': ('Bombardier Challenger 600 series', ('CL60',)), 'citationxls': ('Cessna Citation Excel / XLS', ('C56X',)),
+          'challenger': ('Bombardier Challenger 600 series', ('CL60',)),
           'learjet45': ('Learjet 45 family', ('LJ40', 'LJ45', 'LJ70', 'LJ75')),
-          'gulfstream': ('Gulfstream G550 / G650 family', ('GLF5', 'GLF6', 'GA6C', 'GA7C', 'GA8C'))}
+          'gulfstream': ('Gulfstream G550 / G650 family', ('GLF5', 'GLF6', 'GA6C', 'GA7C', 'GA8C')),
+          'phenom300': ('Embraer Phenom 300', ('E55P',)), 'pc12': ('Pilatus PC-12', ('PC12',)),
+          'da40': ('Diamond DA40', ('DA40',)), 'da42': ('Diamond DA42 Twin Star', ('DA42',)),
+          'a340': ('Airbus A340', ('A342', 'A343', 'A345', 'A346')), 'belugaxl': ('Airbus Beluga XL', ('A337',)),
+          'rc135': ('Boeing RC-135 Rivet Joint (RAF Airseeker)', ('R135', 'RC35')), 'hunter': ('Hawker Hunter', ('HUNT',)),
+          'spitfire': ('Supermarine Spitfire', ('SPIT',)), 'hurricane': ('Hawker Hurricane', ('HURI',)),
+          'dakota': ('Douglas Dakota (C-47)', ('DC3', 'C47')), 'chipmunk': ('De Havilland Chipmunk', ('DHC1',))}
 VOYAGER_CODES = {'A332', 'A333', 'A330', 'MRTT'}   # 0.14.4: an A330 that is a military tanker (kind mil-tanker)
 PHOTO_BY_CODE = {code: key for key, (_name, codes) in PHOTOS.items() for code in codes}
 
