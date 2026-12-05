@@ -549,7 +549,7 @@ function turnFrame(t){turnRaf=0;
 // 4.39.0 (owner 11 Nov 13:04, traffic: incident markers and roadworks happening now): TPA's own road-sign style icons,
 // drawn here (no outside pictures): warning triangles for incidents, the red ring for a closed road.
 // 4.121.0 (Rob 3 Dec 11:58): ten more of his type pictures - H135, AW139, Merlin, KC-135, Voyager, P-8, Phenom, C-130, F-35, Viking
-const PLANE_PHOTOS=new Set(['h135','aw139','merlin','kc135','voyager','p8','phenom','c130','f35','viking','chinook','a400m','c17','c5m','falcon900','a320','b737','b787','b777','a220','atr72','tutor','prefect','cessna','piper','typhoon','kingair','a330','a350','embraer','robinson','trainer',
+const PLANE_PHOTOS=new Set(['h145','s92','aw169','aw189','challenger','citationxls','learjet45','gulfstream','h135','aw139','merlin','kc135','voyager','p8','phenom','c130','f35','viking','chinook','a400m','c17','c5m','falcon900','a320','b737','b787','b777','a220','atr72','tutor','prefect','cessna','piper','typhoon','kingair','a330','a350','embraer','robinson','trainer',
   'a380','b747','b767','apache','wildcat','twinotter','global','falcon','texan','l159','emer','gnd','twr']);   // 4.45.0: the fourth batch and airport vehicles   // 4.43.0
 // 4.43.0: when the type has no picture of its own, a typical picture of its kind, tagged as such; no kind known: a faded
 // airliner tagged "Type not known" (as for buses). Kinds without a picture yet show none.

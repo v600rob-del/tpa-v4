@@ -39,7 +39,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.16.0'
+ENGINE_VERSION = '0.16.1'
 COMPONENT = 'air'
 CONTRACT = '1.0'
 ADSBLOL_POINT = 'https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}'
@@ -1712,7 +1712,14 @@ PHOTOS = {'a320': ('Airbus A320 family', ('A318', 'A319', 'A320', 'A321', 'A19N'
           'p8': ('Boeing P-8 Poseidon', ('P8',)), 'phenom': ('Embraer Phenom 100', ('E50P',)),
           'c130': ('Lockheed C-130 Hercules', ('C30J', 'C130')), 'f35': ('Lockheed Martin F-35 Lightning II', ('F35', 'F35A', 'F35B', 'F35C')),
           'viking': ('Grob G103 Viking glider', ('G103',)),
-          'voyager': ('Airbus A330 MRTT Voyager', ())}
+          'voyager': ('Airbus A330 MRTT Voyager', ()),
+          # 0.16.1 (Rob 5 Dec 11:25, "TPA Aircraft Next 8": the most common types without their own picture in a live sample,
+          # helicopters first as police, air ambulance and coastguard aircraft show in Spotlight)
+          'h145': ('Airbus H145', ('EC45',)), 's92': ('Sikorsky S-92', ('S92',)),
+          'aw169': ('Leonardo AW169', ('A169',)), 'aw189': ('Leonardo AW189', ('A189',)),
+          'challenger': ('Bombardier Challenger 600 series', ('CL60',)), 'citationxls': ('Cessna Citation Excel / XLS', ('C56X',)),
+          'learjet45': ('Learjet 45 family', ('LJ40', 'LJ45', 'LJ70', 'LJ75')),
+          'gulfstream': ('Gulfstream G550 / G650 family', ('GLF5', 'GLF6', 'GA6C', 'GA7C', 'GA8C'))}
 VOYAGER_CODES = {'A332', 'A333', 'A330', 'MRTT'}   # 0.14.4: an A330 that is a military tanker (kind mil-tanker)
 PHOTO_BY_CODE = {code: key for key, (_name, codes) in PHOTOS.items() for code in codes}
 

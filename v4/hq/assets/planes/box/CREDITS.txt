@@ -3,3 +3,4 @@ Made by Rob Burnett (TPA) with ChatGPT image generation, 11 Nov 2026; neutral co
 OpenAI terms: the output belongs to the user. Sources (full size): v4/design/planes/box (private).
 
 chinook, a400m, c17, c5m, falcon900: made by Rob Burnett (TPA), 19 Nov 2026.
+h145, s92, aw169, aw189, challenger, citationxls, learjet45, gulfstream: made by Rob Burnett (TPA), 5 Dec 2026.
