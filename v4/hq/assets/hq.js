@@ -1037,7 +1037,10 @@ const PLANE_STILL_MPS=3,PLANE_SLOW_MPS=15,PLANE_TURN_MAX=45;   // and an icon ne
 const PLANE_DELAY_MS=25000,PLANE_AHEAD_S=40,PLANE_BACK_S=40,PLANE_BREAK_MS=90000,PLANE_KEEP_MS=180000,PLANE_FIX_MS=2500;
 const PTRACK=new Map();   // 'air:<id>' -> {pts:[{t,lon,lat,vx,vy,hd}], fix}
 function planeReplay(e){   // a real aircraft (the engine names its kind, or it flies faster than 60 m/s), as isPlane (4.42.0)
-  return PLANE_REPLAY&&!!e&&e.component==='air'&&!!state.live.air&&!!e.position&&(!!e.variant||(e.motion?.speedMps>60));}
+  // 4.128.2 (live 5 Dec 12:42: G-CTAB, a light plane of unknown kind at 40 m/s, was still on the old rules and turned 108°):
+  // or anything with a real aircraft address (six hex digits, ~ for ground-relayed), kind known or not
+  return PLANE_REPLAY&&!!e&&e.component==='air'&&!!state.live.air&&!!e.position&&!isGround(e)
+    &&(!!e.variant||(e.motion?.speedMps>60)||/^air:~?[0-9a-f]{6}$/i.test(e.id));}
 function planeReport(e){   // remembers each new report of a plane (from every frame)
   const k=keyOf(e),t=Date.parse(e.observedAt),p=e.position;if(!Number.isFinite(t)||!p)return;
   let tr=PTRACK.get(k);if(!tr){tr={pts:[],fix:null};PTRACK.set(k,tr);}
