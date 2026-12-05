@@ -61,7 +61,7 @@ def app_page(raw, query, path=''):
     return raw
 
 
-HQ_VERSION = '4.128.2'   # 4.128.2: every real aircraft (unknown kind too) on the plane replay; 4.128.1: parked and taxiing planes keep their own heading (no swinging on position wobble), plane icons turn at most 45°/s; 4.128.0: 21 more plane box pictures (Rob 5 Dec), Dakota C47 code drawn as the Dakota shape; 4.127.0: plane replay - planes drawn ~25 s behind live along their real reports (no guessing, spins or reversing; ?planemove=0 = old); 4.126.0: plane icons turn at a flyable rate, never snap; 4.125.0: plane icons turn the short way (no spins past north); 4.124.0: Spotlight and height-coloured full trails for everyone; 4.123.1: trail gaps dashed; 4.123.0: full plane tracks coloured by height (preview ?track=1); 4.122.0: microlights drawn as light aircraft; 4.121.0: ten more plane box pictures (Rob 3 Dec); 4.120.0: no Chinook for other military helicopters, tighter Spotlight ring; 4.119.0: Spotlight preview (?spotlight=1); 4.114.1: bustimes.org credit (site-config only); 4.115.0: real photos open bigger on a click; 4.115.1: no text over small photos; 4.116.0: Flickr search link for a bus; 4.117.0: cream preview ?cream=1; 4.118.0: cream for everyone
+HQ_VERSION = '4.129.0'   # 4.129.0: planes smooth from the first second - each plane's last reports sent on opening (recent=1); 4.128.2: every real aircraft (unknown kind too) on the plane replay; 4.128.1: parked and taxiing planes keep their own heading (no swinging on position wobble), plane icons turn at most 45°/s; 4.128.0: 21 more plane box pictures (Rob 5 Dec), Dakota C47 code drawn as the Dakota shape; 4.127.0: plane replay - planes drawn ~25 s behind live along their real reports (no guessing, spins or reversing; ?planemove=0 = old); 4.126.0: plane icons turn at a flyable rate, never snap; 4.125.0: plane icons turn the short way (no spins past north); 4.124.0: Spotlight and height-coloured full trails for everyone; 4.123.1: trail gaps dashed; 4.123.0: full plane tracks coloured by height (preview ?track=1); 4.122.0: microlights drawn as light aircraft; 4.121.0: ten more plane box pictures (Rob 3 Dec); 4.120.0: no Chinook for other military helicopters, tighter Spotlight ring; 4.119.0: Spotlight preview (?spotlight=1); 4.114.1: bustimes.org credit (site-config only); 4.115.0: real photos open bigger on a click; 4.115.1: no text over small photos; 4.116.0: Flickr search link for a bus; 4.117.0: cream preview ?cream=1; 4.118.0: cream for everyone
 TILES_DIR = os.environ.get('TPA_HQ_TILES_DIR', '').strip()   # 4.56.0: tests only
 # 4.89.0 (Rob 18 Nov 18:17-18:31, "Find Geoff"): one Geoff bus per nation each day, picked from the bus engine's
 # published city files (read only; the bus engine is not asked anything). See geoff.py.
@@ -379,6 +379,9 @@ def bbox_query(query):
     # 4.85.0 (Rob 18 Nov 13:20, the plane Easter egg): one more plain flag may go along - world=1, "this visitor has
     # unlocked planes beyond the UK". Engines that don't know it ignore it.
     flag = '&world=1' if re.search(r'(?:^|&)world=1(?:&|$)', query or '') else ''
+    # 4.129.0 (Rob 5 Dec 13:03, smooth from the first second): and recent=1, "just opened: each plane's reports of the last
+    # minute or so too" (the planes engine from 0.17.0)
+    flag += '&recent=1' if re.search(r'(?:^|&)recent=1(?:&|$)', query or '') else ''
     return '?' + '&'.join(f'{k}={values[k]}' for k in ('west', 'south', 'east', 'north')) + flag
 
 
@@ -415,7 +418,7 @@ def area_query(query):
         return ''
     v = dict(part.split('=') for part in q[1:].split('&'))
     w, s, e, n = (float(v[k]) for k in ('west', 'south', 'east', 'north'))
-    flag = '&world=1' if v.get('world') == '1' else ''      # 4.85.0: kept apart in the shared answers too
+    flag = ('&world=1' if v.get('world') == '1' else '') + ('&recent=1' if v.get('recent') == '1' else '')   # 4.85.0, 4.129.0: kept apart in the shared answers too
     if not (s < n and w < e):
         return q
     g = min(4.0, max(1 / 1024, 2.0 ** math.floor(math.log2(max(n - s, 1e-4) / 4))))

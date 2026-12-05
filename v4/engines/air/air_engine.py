@@ -39,7 +39,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.16.1'
+ENGINE_VERSION = '0.17.0'
 COMPONENT = 'air'
 CONTRACT = '1.0'
 ADSBLOL_POINT = 'https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}'
@@ -173,6 +173,13 @@ IDLE_FRESH_SECONDS = 0 if _idle_raw in ('', '0') else max(1 if _fly_test else 20
 WATCH_LEARN_SECONDS = 6 * 3600      # until this much of the month has passed, assume planes are watched all the time
 WATCH_MARGIN = (1.05, 0.02)         # watched share used = measured x 1.05 + 0.02 (never above 1)
 IDLE_RESERVE = 0.03                 # no quiet-time refresh in the last 3% of the month's budget
+# 0.17.0 (Rob 5 Dec 13:03-13:05: "We literally put that in place to stop it looking crap on first load ... why is it not
+# immediately 25 seconds behind and smooth?"; measured 12:59: opening the map after a quiet spell, the positions handed out
+# were 12, 17, then 22 s old for the first 17 s, and before that 45 s apart): STEADY - FlyItalyADSB is asked at the same
+# even pace all day and night, watched or not (the month's budget left, spread evenly over the time left: about every
+# 19 s in December). So a visitor arriving at any time joins planes already being followed every ~19 s, exactly as a
+# visitor who has been watching for an hour. The backup (ADSB.lol, 500 a day) is still only asked while someone watches.
+STEADY = os.environ.get('TPA_AIR_STEADY', '0' if _fly_test else '1').strip() == '1'
 
 
 def month_now(now=None):
@@ -262,8 +269,8 @@ def fly_pace() -> int:
     left = max(1, budget_left())
     _, month_end = month_now()
     rest = max(60.0, month_end - now)
-    share = watched_share(now) if ALWAYS_ON else 1.0
-    idle = PER_ROUND * rest * (1 - share) / IDLE_FRESH_SECONDS if (ALWAYS_ON and IDLE_FRESH_SECONDS) else 0.0
+    share = watched_share(now) if (ALWAYS_ON and not STEADY) else 1.0     # 0.17.0: steady - as if watched all the time
+    idle = PER_ROUND * rest * (1 - share) / IDLE_FRESH_SECONDS if (ALWAYS_ON and IDLE_FRESH_SECONDS and not STEADY) else 0.0
     spend = max(1.0, left - idle)
     per_round = PER_ROUND * rest * share / spend
     return max(FLY_POLL_SECONDS, math.ceil(per_round))
@@ -568,7 +575,12 @@ TURN_MAX = 8.0           # degrees a second: anything faster is a bad reading
 TURN_SECONDS = 15        # the map turns a plane for at most this long after its report, then carries it on straight
 TURNS = {}               # hex -> the last report's time and heading, and the turn seen arriving at it
 TRAIL_SECONDS = 1800     # 0.11.0 (Rob 19 Nov 13:44, "Trail behind the selected plane"); 0.15.0 (Rob 3 Dec 13:15): 30 minutes
-TRAILS = {}              # hex -> [(time, lon, lat, feet or None), ...]   (0.15.0: with the height)
+TRAILS = {}              # hex -> [(time, lon, lat, feet or None, m/s or None, heading or None), ...]   (0.15.0: height; 0.17.0: speed, heading)
+# 0.17.0: a page opening the map asks once with recent=1, and each plane then comes with its own reports of the last
+# RECENT_SECONDS before this one, so the map (drawn 25 s behind) starts already between real reports - smooth from the
+# first second instead of guessing where each plane was until enough new reports have come in.
+RECENT_SECONDS = 100
+RECENT_MAX = 8
 
 
 def note_turns(aircraft, now: float) -> None:
@@ -588,7 +600,8 @@ def note_turns(aircraft, now: float) -> None:
     for a in aircraft:                                 # 0.11.0: trails (a report only once, oldest dropped)
         tr = TRAILS.setdefault(a['hex'], [])
         if not tr or a['reported'] - tr[-1][0] >= 2:
-            tr.append((a['reported'], a['lon'], a['lat'], 0 if a.get('ground') else a.get('alt')))
+            tr.append((a['reported'], a['lon'], a['lat'], 0 if a.get('ground') else a.get('alt'),
+                       a.get('speed'), a.get('heading')))      # 0.17.0: with its speed and heading (recent reports)
             while tr and now - tr[0][0] > TRAIL_SECONDS:
                 tr.pop(0)
     if len(TURNS) > 5000:
@@ -776,7 +789,7 @@ def poller() -> None:
                 STATE['tickAt'] = now
                 src = choose(now)
                 go = False
-                if viewed and src:
+                if src and (viewed or (STEADY and src == 'fly')):     # 0.17.0: steady - FlyItalyADSB, watched or not
                     base = pace(src)
                     errors = SRC[src]['consecutiveErrors']
                     wait = base * min(6, 2 ** max(0, errors - 1)) if errors else base
@@ -2080,7 +2093,7 @@ def squawk_alerts(aircraft, now: float) -> list:
     return out[:MAX_ALERTS]
 
 
-def snapshot(view, world=False) -> dict:
+def snapshot(view, world=False, recent=False) -> dict:
     now = time.time()
     span = view[2] - view[0] if view is not None else None
     small = span is not None and span <= (WIDE_VIEW_SPAN if ALWAYS_ON else MAX_VIEW_SPAN)
@@ -2159,10 +2172,21 @@ def snapshot(view, world=False) -> dict:
         chosen = sorted(inside, key=keep_order)[:MAX_PER_VIEW]
     else:
         chosen = inside
+    trails = {}
+    if recent:                                # 0.17.0: copied once, under the lock
+        with LOCK:
+            trails = {a['hex']: list(TRAILS.get(a['hex'], ())) for _, a, _ in chosen}
     for _, a, age in chosen:
         entity = {'id': 'air:' + a['hex'], 'label': label_for(a)[:160],
                   'position': {'lon': a['lon'], 'lat': a['lat'], 'headingDeg': a['heading']},
                   'quality': 'stale' if age > STALE_AFTER else 'observed', 'observedAt': iso(a['reported'])}
+        if recent:                            # 0.17.0: its reports just before this one (see RECENT_SECONDS)
+            before = [p for p in trails.get(a['hex'], ()) if a['reported'] - RECENT_SECONDS <= p[0] < a['reported'] - 1]
+            if before:
+                entity['recent'] = [[int(p[0] * 1000), round(p[1], 5), round(p[2], 5),
+                                     round(p[4], 1) if len(p) > 4 and isinstance(p[4], (int, float)) and p[4] >= 0 else None,
+                                     round(p[5], 1) if len(p) > 5 and isinstance(p[5], (int, float)) else None]
+                                    for p in before[-RECENT_MAX:]]
         kind = plane_kind(a)[0]
         if kind:
             entity['variant'] = kind          # 0.6.1: its own map icon
@@ -2246,7 +2270,8 @@ class Handler(BaseHTTPRequestHandler):
                                       'requestsThisRun': v['requests'], 'pollingEverySeconds': pace(k)} for k, v in SRC.items()}
                 sources['FlyItalyADSB'].update(keyConfigured=bool(FLY_KEY), month=BUDGET['month'], usedThisMonth=BUDGET['used'],
                                                monthlyBudget=FLY_BUDGET, watchedShare=round(watched_share(now), 3),
-                                               quietRefreshSeconds=IDLE_FRESH_SECONDS)   # 0.16.0
+                                               quietRefreshSeconds=0 if STEADY else IDLE_FRESH_SECONDS,   # 0.16.0
+                                               steady=STEADY)                         # 0.17.0
                 world_day_roll(now)
                 world = {'usedToday': WORLD['usedToday'], 'dailyMax': WORLD_DAILY, 'placesKept': len(WORLD['places']),
                          'placesLookedAt': len(WORLD['wanted']), 'requestsThisRun': WORLD['requestsThisRun'],
@@ -2266,7 +2291,9 @@ class Handler(BaseHTTPRequestHandler):
                                         'standingData': {'ready': bool(STANDING['path']), 'builtAt': iso(STANDING['builtAt']) if STANDING['builtAt'] else None,
                                                          'error': STANDING['error'], 'rows': STANDING['rows']}})
         if split.path == '/snapshot':
-            return self.reply(200, snapshot(parse_bbox(split.query), (parse_qs(split.query).get('world') or [''])[0] == '1'))
+            q = parse_qs(split.query)
+            return self.reply(200, snapshot(parse_bbox(split.query), (q.get('world') or [''])[0] == '1',
+                                            (q.get('recent') or [''])[0] == '1'))      # 0.17.0: recent=1
         if split.path == '/types':               # 0.8.1: the daily count of plane types (look-only)
             try:
                 days = int((parse_qs(split.query).get('days') or ['14'])[0])

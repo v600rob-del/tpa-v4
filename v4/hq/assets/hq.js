@@ -1036,6 +1036,7 @@ const PLANE_REPLAY=new URLSearchParams(location.search).get('planemove')!=='0';
 const PLANE_STILL_MPS=3,PLANE_SLOW_MPS=15,PLANE_TURN_MAX=45;   // and an icon never turns faster than 45° a second
 const PLANE_DELAY_MS=25000,PLANE_AHEAD_S=40,PLANE_BACK_S=40,PLANE_BREAK_MS=90000,PLANE_KEEP_MS=180000,PLANE_FIX_MS=2500;
 const PTRACK=new Map();   // 'air:<id>' -> {pts:[{t,lon,lat,vx,vy,hd}], fix}
+let airFramedAt=0;   // 4.129.0: when this page last had a plane answer (none for 30 s: it asks with recent=1)
 function planeReplay(e){   // a real aircraft (the engine names its kind, or it flies faster than 60 m/s), as isPlane (4.42.0)
   // 4.128.2 (live 5 Dec 12:42: G-CTAB, a light plane of unknown kind at 40 m/s, was still on the old rules and turned 108°):
   // or anything with a real aircraft address (six hex digits, ~ for ground-relayed), kind known or not
@@ -1044,10 +1045,23 @@ function planeReplay(e){   // a real aircraft (the engine names its kind, or it 
 function planeReport(e){   // remembers each new report of a plane (from every frame)
   const k=keyOf(e),t=Date.parse(e.observedAt),p=e.position;if(!Number.isFinite(t)||!p)return;
   let tr=PTRACK.get(k);if(!tr){tr={pts:[],fix:null};PTRACK.set(k,tr);}
-  const P=tr.pts,last=P[P.length-1];if(last&&t<=last.t)return;
+  const P0=tr.pts,last0=P0[P0.length-1];if(last0&&t<=last0.t)return;
+  const T=serverNow()-PLANE_DELAY_MS,was=last0&&T>last0.t?planeAt(k,T):null;   // drawn beyond its newest report: ease the difference
+  // 4.129.0 (Rob 5 Dec 13:03: "why is it not immediately 25 seconds behind and smooth?"): on opening (and after the page was
+  // away) the engine sends each plane's own reports of the last minute or so; the ones this page has not had go in first,
+  // so the plane is drawn between real reports from the first second instead of being guessed until new ones come in
+  if(Array.isArray(e.recent))for(const r of e.recent){const L=P0[P0.length-1];if(r[0]<t&&(!L||r[0]>L.t))planeAdd(tr,r[0],r[1],r[2],r[3],r[4]);}
   const m=e.motion,v=m&&validNum(m.speedMps)?m.speedMps:null,h=p.headingDeg;   // its own speed (also on a landing path)
-  const q={t,lon:p.lon,lat:p.lat,hd:h,vx:v!=null&&h!=null?v*Math.sin(h*Math.PI/180):null,vy:v!=null&&h!=null?v*Math.cos(h*Math.PI/180):null};
-  const T=serverNow()-PLANE_DELAY_MS,was=last&&T>last.t?planeAt(k,T):null;   // drawn beyond its newest report: ease the difference
+  planeAdd(tr,t,p.lon,p.lat,v,h);
+  const P=tr.pts;
+  if(was&&P.length>1){const now=planeAt(k,T,true);
+    if(now){const dm=Math.hypot((was.lon-now.lon)*111195*Math.cos(now.lat*Math.PI/180),(was.lat-now.lat)*111195);
+      if(dm>3000){tr.fix=null;tr.hop=true;}   // far out (a long silence): it fades in at its real place, never a long slide
+      else tr.fix={dlon:was.lon-now.lon,dlat:was.lat-now.lat,t0:performance.now()};}}
+  if(PTRACK.size>6000)for(const [kk,v2] of PTRACK)if(v2.pts[v2.pts.length-1].t<t-PLANE_KEEP_MS)PTRACK.delete(kk);}
+function planeAdd(tr,t,lon,lat,v,h){   // one report onto a plane's track
+  const P=tr.pts,last=P[P.length-1],p={lon,lat};
+  const q={t,lon,lat,hd:h,vx:v!=null&&h!=null?v*Math.sin(h*Math.PI/180):null,vy:v!=null&&h!=null?v*Math.cos(h*Math.PI/180):null};
   if(last&&t-last.t>PLANE_BREAK_MS)P.length=0;   // not heard for a long while: a fresh start, never a long curve across
   // a report that could not be flown to from the last one (ground-station (MLAT) glitches: live 3 Dec 17:4x, helicopter
   // G-PACO "moved" 87 km in 21 s) is never slid to: the plane starts afresh and fades in at its new place
@@ -1055,12 +1069,7 @@ function planeReport(e){   // remembers each new report of a plane (from every f
     const fast=Math.max(v||0,Math.hypot(last.vx||0,last.vy||0));
     if(far/gap>Math.max(400,2.5*fast)&&far>2000){P.length=0;tr.fix=null;tr.hop=true;}}
   P.push(q);while(P.length>2&&P[1].t<t-PLANE_KEEP_MS)P.shift();
-  if(last&&P.length===1){tr.fix=null;tr.hop=true;}   // started afresh: it fades in at its new place
-  if(was&&P.length>1){const now=planeAt(k,T,true);
-    if(now){const dm=Math.hypot((was.lon-now.lon)*111195*Math.cos(now.lat*Math.PI/180),(was.lat-now.lat)*111195);
-      if(dm>3000){tr.fix=null;tr.hop=true;}   // far out (a long silence): it fades in at its real place, never a long slide
-      else tr.fix={dlon:was.lon-now.lon,dlat:was.lat-now.lat,t0:performance.now()};}}
-  if(PTRACK.size>6000)for(const [kk,v2] of PTRACK)if(v2.pts[v2.pts.length-1].t<t-PLANE_KEEP_MS)PTRACK.delete(kk);}
+  if(last&&P.length===1){tr.fix=null;tr.hop=true;}}   // started afresh: it fades in at its new place
 function planeAt(k,T,noFix){   // where plane k is drawn at clock time T: {lon,lat,hd,est}
   const tr=PTRACK.get(k),P=tr&&tr.pts;if(!P||!P.length)return null;
   const R=111195,c=Math.cos(P[0].lat*Math.PI/180)||1e-6,ll=(o,dx,dy)=>({lon:o.lon+dx/(R*c),lat:o.lat+dy/R});
@@ -2093,13 +2102,16 @@ function speedPanel(){
 setInterval(speedPanel,1000);
 function paint(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;drawFallback();markers();counts();syncOverlays();liveCredit();$('zoom-level').textContent='ZOOM '+state.z.toFixed(1);});}
 function validNum(n){return typeof n==='number'&&Number.isFinite(n);}
+// 4.129.0: a plane's own reports just before this one (planes engine 0.17.0, asked with recent=1): [ms, lon, lat, m/s|null, heading|null]
+function checkRecent(r){return r.slice(-8).filter(x=>Array.isArray(x)&&Number.isInteger(x[0])&&validNum(x[1])&&Math.abs(x[1])<=180&&validNum(x[2])&&Math.abs(x[2])<=90)
+  .map(x=>[x[0],x[1],x[2],validNum(x[3])&&x[3]>=0&&x[3]<700?x[3]:null,validNum(x[4])?x[4]:null]);}
 function checkFrame(id,f){if(!f||typeof f!=='object'||Array.isArray(f)||f.component!==id||f.contractVersion!=='1.0'||!['ready','stale','unavailable','not_installed'].includes(f.health)||typeof f.receivedAt!=='string'||!Number.isFinite(Date.parse(f.receivedAt))||typeof f.expiresAt!=='string'||!Number.isFinite(Date.parse(f.expiresAt))||Date.parse(f.expiresAt)<Date.parse(f.receivedAt)||typeof f.attribution!=='string'||f.attribution.length>256||!Array.isArray(f.entities)||f.entities.length>10000)throw Error('Invalid component v1 envelope');
 const ids=new Set(),entities=[];for(const e of f.entities){if(!e||typeof e.id!=='string'||!e.id||e.id.length>128||ids.has(e.id)||typeof e.label!=='string'||e.label.length>160||!['observed','estimated','stale'].includes(e.quality)||!Number.isFinite(Date.parse(e.observedAt)))throw Error('Invalid entity');ids.add(e.id);
 // 4.34.0 (owner 10 Nov 22:32: "hide them is for regular users, the admin/dev page should show them"): planes whose owners
 // asked trackers to hide them are left out of the public page; the owner's /full page shows them.
 if(e.private===true&&USER_VIEW)continue;
 const p=e.position;if(p!==null&&(!p||!validNum(p.lon)||!validNum(p.lat)||Math.abs(p.lon)>180||Math.abs(p.lat)>90||(p.headingDeg!=null&&(!validNum(p.headingDeg)||p.headingDeg<0||p.headingDeg>360))))throw Error('Invalid point');const position=p===null?null:{lon:p.lon,lat:p.lat,headingDeg:p.headingDeg??null};
-entities.push({component:id,id:e.id,label:e.label,quality:e.quality,observedAt:e.observedAt,badge:typeof e.badge==='string'&&/^[A-Za-z0-9]{1,8}$/.test(e.badge)?e.badge:null,variant:typeof e.variant==='string'&&/^[a-z0-9-]{1,30}$/.test(e.variant)?e.variant:null,private:e.private===true,position,motion:checkMotion(e.motion,position),...(id==='air'&&typeof e.typeCode==='string'&&/^[A-Z0-9]{2,4}$/.test(e.typeCode)?{typeCode:e.typeCode}:{}),...(id==='air'&&Number.isInteger(e.altFt)&&e.altFt>=0&&e.altFt<=60000?{altFt:e.altFt}:{}),...(id==='air'&&SPOT_GROUPS.includes(e.spot)?{spot:e.spot,spotWhy:typeof e.spotWhy==='string'?e.spotWhy.replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,60):''}:{})});/* 4.84.0: type code and height, checked */}
+entities.push({component:id,id:e.id,label:e.label,quality:e.quality,observedAt:e.observedAt,badge:typeof e.badge==='string'&&/^[A-Za-z0-9]{1,8}$/.test(e.badge)?e.badge:null,variant:typeof e.variant==='string'&&/^[a-z0-9-]{1,30}$/.test(e.variant)?e.variant:null,private:e.private===true,position,motion:checkMotion(e.motion,position),...(id==='air'&&typeof e.typeCode==='string'&&/^[A-Z0-9]{2,4}$/.test(e.typeCode)?{typeCode:e.typeCode}:{}),...(id==='air'&&Number.isInteger(e.altFt)&&e.altFt>=0&&e.altFt<=60000?{altFt:e.altFt}:{}),...(id==='air'&&SPOT_GROUPS.includes(e.spot)?{spot:e.spot,spotWhy:typeof e.spotWhy==='string'?e.spotWhy.replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,60):''}:{}),...(id==='air'&&Array.isArray(e.recent)?{recent:checkRecent(e.recent)}:{})});/* 4.84.0: type code and height, checked */}
 // 4.0.10 optional extras: a short notice, and a see-through picture layer served
 // only from this socket's own same-origin tile path. Anything else is ignored.
 const notice=typeof f.notice==='string'?f.notice.slice(0,120):'';
@@ -2851,7 +2863,7 @@ async function getComponent(id){
     if(id==='bus'&&BUS_TILES.on){try{raw=await busTileFrame();BUS_TILES.used=true;}catch(_){raw=null;BUS_TILES.used=false;}}
     // 4.65.0: trains the same way (rail 1.6.0); the old per-visitor answer stays as the way back (?railtiles=0, or files missing/old)
     if(id==='rail'&&RAIL_TILES.on){try{raw=await railTileFrame();RAIL_TILES.used=true;}catch(_){raw=null;RAIL_TILES.used=false;}}
-    const f=checkFrame(id,raw||await requestBounded(`/api/v4/components/${id}/snapshot?${viewQuery(id==='air'&&follow&&follow.comp==='air'?FOLLOW_AIR_DEG:0,id==='air'&&!WORLD_PLANES?AIR_UK_BOX:null)}${id==='air'&&WORLD_PLANES?'&world=1':''}`,1200000,6000));   // 4.85.0
+    const f=checkFrame(id,raw||await requestBounded(`/api/v4/components/${id}/snapshot?${viewQuery(id==='air'&&follow&&follow.comp==='air'?FOLLOW_AIR_DEG:0,id==='air'&&!WORLD_PLANES?AIR_UK_BOX:null)}${id==='air'&&WORLD_PLANES?'&world=1':''}${id==='air'&&PLANE_REPLAY&&Date.now()-airFramedAt>30000?'&recent=1':''}`,1200000,6000));   // 4.85.0, 4.129.0
     {const a=SPEED.ask[id]||(SPEED.ask[id]={n:0,sum:0,last:0});a.last=performance.now()-asked;a.n++;a.sum+=a.last;if(f.entities.length){speedMark(id+' shown');hasItems[id]=true;}}
     if(seq<(seqDone[id]||0))return;
     seqDone[id]=seq;
@@ -2859,7 +2871,7 @@ async function getComponent(id){
     const cov=raw&&raw.covered&&[raw.covered.w,raw.covered.s,raw.covered.e,raw.covered.n].every(validNum)?raw.covered:null;
     fetchedBox[id]=box?{...(cov?{w:cov.w,s:cov.s,e:cov.e,n:cov.n}:box),complete:!f.notice}:null;
     if(state.live[id])schedulePoll(id,f.pollMs);
-    if(id==='air'&&PLANE_REPLAY&&state.live.air)for(const e of f.entities)if(e.position)planeReport(e);   // 4.127.0
+    if(id==='air'&&PLANE_REPLAY&&state.live.air){airFramedAt=Date.now();for(const e of f.entities)if(e.position)planeReport(e);}   // 4.127.0
     noteNewFrame(f,serverNow(),freshStart[id]);freshStart[id]=false;
     // Once a new manifest has removed a component, ignore late responses.
     if(state.status[id]==='not_installed'||state.parked[id])return;
