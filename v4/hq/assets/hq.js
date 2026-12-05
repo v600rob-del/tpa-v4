@@ -533,7 +533,7 @@ function turnShortWay(pin,deg,e){if(deg==null||!Number.isFinite(deg))return deg;
   pin.rotTarget=want;pin.rotRate=e&&(e.variant==null||SLOW_KINDS.has(e.variant))?TURN_SLOW:TURN_FAST;
   // 4.127.0: a replayed plane's heading comes from its smooth path once a second: spread each change over that second, as
   // its position glides, so the icon turns steadily with the plane instead of in little flicks
-  if(planeReplay(e))pin.rotRate=Math.max(2,Math.abs(want-pin.rot)/(GLIDE_MS/1000));
+  if(planeReplay(e))pin.rotRate=Math.min(PLANE_TURN_MAX,Math.max(2,Math.abs(want-pin.rot)/(GLIDE_MS/1000)));
   if(Math.abs(want-pin.rot)<=0.5){pin.rot=want;return want;}
   if(!TURNING.has(pin)){TURNING.add(pin);pin.rotAt=performance.now();}
   if(!turnRaf)turnRaf=requestAnimationFrame(turnFrame);
@@ -1029,6 +1029,11 @@ window.TPA_HQ_CLOCK=()=>({offsetMs:Math.round(serverNow()-Date.now()),samples:CL
 // PLANE_FIX_MS. Before its first report (just opened, or a plane new to the map) it is carried in along its heading, so
 // it is moving from the first second. ?planemove=0 = the old rules.
 const PLANE_REPLAY=new URLSearchParams(location.search).get('planemove')!=='0';
+// 4.128.0 (live check 5 Dec 12:18: 34 of 40 sharply swinging icons were parked or taxiing - their positions wobble by a
+// few metres, which was taken as a direction of travel): under PLANE_STILL_MPS a plane is parked (no drift); under
+// PLANE_SLOW_MPS (taxiing speeds) it keeps its own reported heading - steady, where the direction of its short, wobbly path
+// flips about (live: taxiing planes at Bristol and Dublin moved one way while reporting the other, as when towed)
+const PLANE_STILL_MPS=3,PLANE_SLOW_MPS=15,PLANE_TURN_MAX=45;   // and an icon never turns faster than 45° a second
 const PLANE_DELAY_MS=25000,PLANE_AHEAD_S=40,PLANE_BACK_S=40,PLANE_BREAK_MS=90000,PLANE_KEEP_MS=180000,PLANE_FIX_MS=2500;
 const PTRACK=new Map();   // 'air:<id>' -> {pts:[{t,lon,lat,vx,vy,hd}], fix}
 function planeReplay(e){   // a real aircraft (the engine names its kind, or it flies faster than 60 m/s), as isPlane (4.42.0)
@@ -1064,10 +1069,14 @@ function planeAt(k,T,noFix){   // where plane k is drawn at clock time T: {lon,l
     // beyond the newest report with no speed of its own: on at the speed between its last two; before the first report it is
     // only carried in when its own speed is known (worked out later from the next report, it would jump back - live check 17:5x)
     if(vx==null&&n>=2&&a===P[n-1]){const b=P[n-2],dt=(a.t-b.t)/1000||1;vx=(a.lon-b.lon)*R*c/dt;vy=(a.lat-b.lat)*R/dt;}
-    vx=vx||0;vy=vy||0;out={...ll(a,vx*s,vy*s),hd:deg(vx,vy,a.hd)};
+    vx=vx||0;vy=vy||0;const sp=Math.hypot(vx,vy);if(sp<PLANE_STILL_MPS){vx=0;vy=0;}
+    out={...ll(a,vx*s,vy*s),hd:sp<PLANE_SLOW_MPS&&a.hd!=null?a.hd:deg(vx,vy,a.hd)};
   }else{   // between two reports: a smooth curve (cubic Hermite) through both, leaving and arriving at each one's own speed and heading
     let i=0;while(i<n-2&&P[i+1].t<=T)i++;
     const a=P[i],b=P[i+1],dt=(b.t-a.t)/1000,u=(T-a.t)/(b.t-a.t),bx=(b.lon-a.lon)*R*c,by=(b.lat-a.lat)*R,chord=Math.hypot(bx,by);
+    const reported=()=>a.hd==null?b.hd:b.hd==null?a.hd:a.hd+((((b.hd-a.hd)%360)+540)%360-180)*u;   // its own heading, turned the short way
+    if(chord/dt<PLANE_STILL_MPS){out={lon:a.lon,lat:a.lat,hd:reported()};}   // parked: the few metres of position wobble are not travel
+    else{
     const tan=(q,j)=>{   // a report's direction of travel in metres per segment; its own speed and heading when believable
       let x=q.vx,y=q.vy;
       if(x!=null){const mag=Math.hypot(x,y)*dt;if(chord<1||mag>2.2*chord||mag<0.3*chord||(x*bx+y*by)<-0.5*Math.hypot(x,y)*chord)x=null;else{x*=dt;y*=dt;}}
@@ -1078,7 +1087,8 @@ function planeAt(k,T,noFix){   // where plane k is drawn at clock time T: {lon,l
     const u2=u*u,u3=u2*u,h10=u3-2*u2+u,h01=-2*u3+3*u2,h11=u3-u2;
     const x=h10*m0x+h01*bx+h11*m1x,y=h10*m0y+h01*by+h11*m1y;
     const dx=(3*u2-4*u+1)*m0x+(6*u-6*u2)*bx+(3*u2-2*u)*m1x,dy=(3*u2-4*u+1)*m0y+(6*u-6*u2)*by+(3*u2-2*u)*m1y;
-    out={...ll(a,x,y),hd:deg(dx,dy,u<0.5?a.hd:b.hd)};}
+    out={...ll(a,x,y),hd:chord/dt<PLANE_SLOW_MPS&&(a.hd!=null||b.hd!=null)?reported():deg(dx,dy,u<0.5?a.hd:b.hd)};}}
+  if(out.hd!=null)out.hd=((out.hd%360)+360)%360;
   if(!noFix&&tr.fix){const f=(performance.now()-tr.fix.t0)/PLANE_FIX_MS;
     if(f>=1)tr.fix=null;else{const r=1-f*f*(3-2*f);out.lon+=tr.fix.dlon*r;out.lat+=tr.fix.dlat*r;}}
   out.est=true;return out;}
