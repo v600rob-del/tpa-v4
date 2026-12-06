@@ -5,7 +5,8 @@
 // 4.118.0 (Rob 1 Dec 11:50 "yes keep that"): cream panels for everyone; ?cream=0 shows the old dark blue. Not the Kids page.
 try{if(new URLSearchParams(location.search).get('cream')!=='0'&&!/^\/kids/.test(location.pathname))document.documentElement.classList.add('cream');}catch(_){}
 (()=>{'use strict';
-const IDS=Object.freeze(['stops','air','sea','rail','bus','road','stations','busstations']);   // 4.52.0: stations and their live boards; 4.53.0: bus stops (first, so they sit under the buses); 4.54.0: bus stations
+const IDS=Object.freeze(['stops','air','sea','rail','bus','road','stations','busstations','cameras']);   // 4.130.0: traffic cameras
+// 4.52.0: stations and their live boards; 4.53.0: bus stops (first, so they sit under the buses); 4.54.0: bus stations
 const SOCKETS=Object.freeze(Object.fromEntries(IDS.map(id=>[id,Object.freeze({id,contractVersion:'1.0',type:'data-only',path:'/api/v4/components/'+id})])));
 Object.defineProperty(window,'TPA_HQ_SOCKETS',{value:SOCKETS,writable:false,configurable:false});
 const $=id=>document.getElementById(id),root=$('map'),canvas=$('geo-canvas'),ctx=canvas.getContext('2d');
@@ -326,6 +327,7 @@ const ICON_PATHS=Object.freeze({
   stations:['M3 13 16 4l13 9v2H3ZM6 15.6h20V26H6ZM13.6 26v-5a2.4 2.4 0 0 1 4.8 0v5ZM8.6 18h3v3h-3ZM20.4 18h3v3h-3ZM2 27.6h28v2H2Z','M16 8.6a1.9 1.9 0 1 1 0 3.8 1.9 1.9 0 0 1 0-3.8Z'],
   // 4.54.0: TPA's own bus station: a canopy on two posts over a bus front; the windscreen is amber
   busstations:['M2 9.5 16 3l14 6.5V12H2ZM3.6 12h2.2v15H3.6ZM26.2 12h2.2v15h-2.2ZM10 13.6h12a2 2 0 0 1 2 2V25a1 1 0 0 1-1 1h-1v2h-3v-2h-6v2h-3v-2H9a1 1 0 0 1-1-1v-9.4a2 2 0 0 1 2-2ZM2 28.6h28v1.8H2Z','M10.2 15.6h11.6v4.2H10.2ZM10.4 22.2h2.2v1.6h-2.2ZM19.4 22.2h2.2v1.6h-2.2Z'],
+  cameras:['M4.5 8.6h17.6l5.4 3.2v4.4l-5.4 3.2H4.5a1.4 1.4 0 0 1-1.4-1.4V10a1.4 1.4 0 0 1 1.4-1.4ZM9.4 19.4h3.2v4.2h8v3.2H9.4Z','M22.6 13.1h2.4v1.8h-2.4ZM6.2 11.6h3v2.2h-3Z'],   // 4.130.0: a traffic camera
   // 4.53.0: TPA's own bus stop: a flag on a pole (no operator or council signs); the little bus on the flag is amber
   stops:['M9 3h14a2.5 2.5 0 0 1 2.5 2.5v8a2.5 2.5 0 0 1-2.5 2.5H9a2.5 2.5 0 0 1-2.5-2.5v-8A2.5 2.5 0 0 1 9 3ZM15 16h2v11h-2ZM11 27.2h10v2H11Z','M11.4 6h9.2a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-.6v1h-1.6v-1h-4.8v1H12v-1h-.6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z'],
   bus:['M9 3h14a3 3 0 0 1 3 3v20a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6a3 3 0 0 1 3-3ZM9 5h14v3H9ZM8 10h7.5v5H8ZM16.5 10H24v5h-7.5ZM8 17.5h16V23H8ZM9 24.4h3V26H9ZM20 24.4h3V26h-3ZM7 28h4v2.5H7ZM21 28h4v2.5h-4ZM3.6 10.5h2.4v4.5H3.6ZM26 10.5h2.4v4.5H26Z','M9.7 5.7h12.6v1.6H9.7Z']
@@ -400,7 +402,7 @@ function airArt(v){const a=Object.hasOwn(AIR_KINDS_ALIAS,v)?AIR_KINDS_ALIAS[v]:v
 function artPair(e){return (e.component==='rail'&&typeof e.variant==='string'&&Object.hasOwn(RAIL_KINDS,e.variant)&&RAIL_KINDS[e.variant])||
   (e.component==='air'&&typeof e.variant==='string'&&airArt(e.variant))||ICON_PATHS[e.component];}
 const DEMO_ICONS=Object.freeze({air:'AIR',sea:'SEA',rail:'TRAIN',bus:'BUS',road:'ROAD'});
-function iconFor(id){return {air:'✈',sea:'⛴',rail:'🚂',bus:'🚌',road:'≋',stations:'🚉',stops:'🚏',busstations:'🚍'}[id]||'•';}
+function iconFor(id){return {air:'✈',sea:'⛴',rail:'🚂',bus:'🚌',road:'≋',stations:'🚉',stops:'🚏',busstations:'🚍',cameras:'📷'}[id]||'•';}
 // 4.15.1 (owner 3 Nov 22:01: "get the whole site glittered", all in house): the side menu, the vehicle box, the welcome
 // tiles and the logo use TPA's own drawings too. The map picture is ours as well; traffic keeps its plain wave sign.
 const UI_PATHS=Object.freeze({map:['M3.5 7.2 11 4l10 3.2L28.5 4v21L21 28.2 11 25l-7.5 3.2ZM10.4 5.6v18.9h1.2V5.6ZM20.4 8.3v18.9h1.2V8.3Z','']});
@@ -566,8 +568,11 @@ const ROAD_ART={
   'lane-closed':TRI+'<path d="M12.6 23V15.6l2.8-3M19.4 23V12.6" stroke="#111" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
   hazard:TRI+'<path d="M16 12.4v6.4" stroke="#111" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="22.2" r="1.4" fill="#111"/>',
   closed:'<circle cx="16" cy="16" r="14" fill="#c8102e"/><circle cx="16" cy="16" r="9.4" fill="#fff"/>'};
+// 4.130.0: a traffic camera's pin - a blue road sign with a white camera (looking the way it faces is in its box)
+const CAM_ART='<rect x="1.5" y="1.5" width="29" height="29" rx="5" fill="#1d5fb4" stroke="#fff" stroke-width="1.6"/><path d="M7 10.4h12.4l4 2.4v3.4l-4 2.4H7a1 1 0 0 1-1-1v-6.2a1 1 0 0 1 1-1ZM10.4 18.8h2.4v3h5.6v2.4h-8z" fill="#fff"/><circle cx="9.4" cy="13.4" r="1.2" fill="#1d5fb4"/>';
 function buildArtwork(e){
   const icon=document.createElement('span');icon.className='review-art';icon.setAttribute('aria-hidden','true');
+  if(e.component==='cameras'){icon.classList.add('road-sign','cam-sign');if(e.variant==='jamcam-off')icon.classList.add('cam-off');icon.innerHTML='<svg viewBox="0 0 32 32" focusable="false">'+CAM_ART+'</svg>';return icon;}
   if(e.component==='road'){icon.classList.add('road-sign');icon.innerHTML='<svg viewBox="0 0 32 32" focusable="false">'+(ROAD_ART[e.variant]||ROAD_ART.hazard)+'</svg>';return icon;}
   if(KIDS&&KID_ART[e.component]){
     icon.classList.add('kid-art');icon.innerHTML=KID_ART[e.component];
@@ -628,6 +633,28 @@ function summaryFacts(comp,text){
     if(m[1])out.push(['Operator',m[1]]);out.push(['Journey',`${m[2]} from ${m[3]}`],['Going to',m[4]]);return out;}
   return null;}
 window.TPA_HQ_SUMMARY_FACTS=summaryFacts;   // (checks only)
+// 4.130.0 (Rob 6 Dec 13:30-13:35, London's traffic cameras): the camera's latest picture straight from TfL (a new one every few
+// minutes), with Refresh and, where TfL has one, its short clip. Credited "Powered by TfL Open Data".
+const CAM_SRC=/^https:\/\/s3-eu-west-1\.amazonaws\.com\/jamcams\.tfl\.gov\.uk\/[0-9]{5}\.[0-9]{5}\.(jpg|mp4)$/;
+function cameraPicture(c){const box=document.createElement('div');box.className='detail-picture cameras real';
+  if(!c||!CAM_SRC.test(c.image||'')){box.hidden=true;return box;}
+  const stamp=()=>'?t='+Math.floor(Date.now()/60000);   // at most one fresh copy a minute
+  const img=document.createElement('img');img.alt='Latest picture from this traffic camera'+(c.view?', looking '+c.view.toLowerCase():'');
+  img.decoding='async';img.referrerPolicy='no-referrer';img.src=c.image+stamp();
+  const say=document.createElement('span');say.className='cam-msg';say.hidden=true;
+  img.addEventListener('error',()=>{img.hidden=true;say.hidden=false;say.textContent=c.available===false?'This camera is not available just now':'The picture could not be loaded just now';});
+  const bar=document.createElement('div');bar.className='cam-bar';
+  const credit=document.createElement('span');credit.className='cam-credit';credit.textContent='Powered by TfL Open Data';
+  const again=document.createElement('button');again.type='button';again.className='cam-btn';again.textContent='Refresh';
+  again.addEventListener('click',ev=>{ev.stopPropagation();const v=box.querySelector('video');if(v)v.remove();img.hidden=false;say.hidden=true;img.src=c.image+'?t='+Date.now();});
+  bar.append(credit,again);
+  if(c.video&&CAM_SRC.test(c.video)){const play=document.createElement('button');play.type='button';play.className='cam-btn';play.textContent='Play clip';
+    play.addEventListener('click',ev=>{ev.stopPropagation();let v=box.querySelector('video');
+      if(!v){v=document.createElement('video');v.muted=true;v.playsInline=true;v.autoplay=true;v.controls=true;v.preload='auto';v.src=c.video+stamp();
+        v.addEventListener('error',()=>{v.remove();img.hidden=false;say.hidden=false;say.textContent='The clip could not be loaded just now';},{once:true});
+        img.hidden=true;box.insertBefore(v,bar);}else v.play?.();});
+    bar.append(play);}
+  box.append(img,say,bar);return box;}
 async function loadDetails(e,box){
   clearTimeout(detailsTimer);
   if(!state.live[e.component])return;
@@ -710,6 +737,7 @@ async function loadDetails(e,box){
         if(cur)list.scrollTop=Math.max(0,cur.offsetTop-24);});
     }
     rows.unshift(...trip);
+    if(e.component==='cameras'&&d.camera)rows.unshift(cameraPicture(d.camera));   // 4.130.0
     // 4.52.0 (owner 12 Nov 17:03-17:25: live departure boards, departures and arrivals, calling points, station alerts)
     if(d.board&&Array.isArray(d.board.tabs)&&d.board.tabs.length)rows.unshift(buildBoard(e,d.board));
     // 4.16.0 (owner 5 Nov 00:19: "a picture of the type in an information window when you click on each"): only TPA's own drawings
@@ -784,6 +812,7 @@ async function loadDetails(e,box){
       th.hidden=!key;th.className='follow-thumb '+e.component+(tp?.classList.contains('unknown')?' unknown':'')+(svg&&!img?' drawn':'');}
   }catch(err){}
   // the next stop changes as the vehicle moves: ask again while it stays selected (a station's board: every 30 s)
+  if(e.component!=='cameras')   // 4.130.0: a camera's picture has its own Refresh (a playing clip would restart)
   detailsTimer=setTimeout(()=>{if(state.selected&&state.selected.id===e.id&&box.isConnected)loadDetails(e,box);},e.component==='stations'||e.component==='stops'||e.component==='busstations'?30000:20000);
 }
 // 4.52.0: a station's live board. Tabs (Departures | Arrivals), the station's alerts, then one line per train: time,
@@ -935,7 +964,7 @@ function selectEntity(e){
   // 4.4.0 (owner 1 Nov 13:42): more about this vehicle from its own engine (start, end, next stop for a bus)
   const more=document.createElement('div');more.className='vehicle-details';
   // 4.10.0 (owner 1 Nov 17:49): "Follow me!" - also here, for phones and tablets (no right-click)
-  const fb=e.component==='road'||e.component==='stations'||e.component==='stops'||e.component==='busstations'?null:document.createElement('button');   // 4.39.0: roadworks and incidents stay put (4.52.0: and stations, 4.53.0: and bus stops)
+  const fb=e.component==='road'||e.component==='stations'||e.component==='stops'||e.component==='busstations'||e.component==='cameras'?null:document.createElement('button');   // 4.39.0: roadworks and incidents stay put (4.52.0: and stations, 4.53.0: and bus stops)
   if(fb){fb.type='button';fb.className='follow-button';fb.onclick=()=>{if(isFollowing(e))stopFollow();else startFollow(e);};}
   const rb=REPORT_ON?el('button','report-button','Report this'):null;
   if(rb){rb.type='button';rb.onclick=()=>copyReport(e);}
@@ -1237,6 +1266,7 @@ function infoText(e,est){
   // 4.40.0 (owner 11 Nov 13:43): roadworks and incidents do not move - "Reported position" read oddly
   if(e.component==='road')return 'Checked at '+seen.slice(0,5)+' · live from TomTom';
   if(e.component==='stations')return 'Railway station'+(e.badge?' · code '+e.badge:'');   // 4.52.0
+  if(e.component==='cameras')return 'Traffic camera'+(e.variant==='jamcam-off'?' · not available just now':' · a new picture every few minutes');   // 4.130.0
   if(e.component==='stops')return 'Bus stop'+(e.badge?' '+e.badge:'')+' · live times where buses are seen';   // 4.53.0
   if(e.component==='busstations')return ({coach:'Coach station',interchange:'Interchange'}[e.variant]||'Bus station')+' · live times where buses are seen';   // 4.54.0
   if(e.motion&&e.motion.mode==='timed'&&e.motion.fresh)return 'Approx position from its last report at '+seen+(e.quality==='stale'&&!finishedTrain(e)?' · checking for its latest update':'');   // 4.62.0 test modes; 4.77.0 (owner 18 Nov 03:58): "approx position from last doodah" reads friendlier than "About here now"
@@ -2362,7 +2392,7 @@ function roadShape(it){
 // of the vehicles, so the page cannot count them itself). Railway stations, bus stations and stops wait for zoom 13 too.
 // Names: the street map's own city and town labels (cities only when far out). Bubbles that would overlap join the bigger.
 // ?bubbles=0 is the old way; without fresh counts (e.g. an engine without them) every vehicle is drawn as before.
-const BUBBLE_LAYERS=['bus','rail'],BUBBLE_QUIET=['stations','busstations','stops'];
+const BUBBLE_LAYERS=['bus','rail'],BUBBLE_QUIET=['stations','busstations','stops','cameras'];
 // 4.75.0 (Rob 18 Nov 00:47: "cutting down on the detail on the phones and tablets to still offer a very usable experience
 // but not an overcrowded one"): on phones and tablets (a touch screen, or 1,024 px wide or less) the town bubbles split
 // into separate buses and trains one zoom later (14 instead of 13), and stations come with them; phones also show fewer
@@ -2903,7 +2933,7 @@ async function discover(){
   if(discovering)return;discovering=true;
   try{
     const data=await requestBounded('/api/v4/manifest',32768,5000);
-    if(data.contractVersion!=='1.0'||!Array.isArray(data.components)||data.components.length>8)throw Error('manifest-contract');
+    if(data.contractVersion!=='1.0'||!Array.isArray(data.components)||data.components.length>16)throw Error('manifest-contract');   // 4.130.0: 9 layers (traffic cameras); room for more
     // 4.39.0: the version label shows the real HQ version (it said 4.32.0 since then: written by hand in the page)
     {const v=typeof data.hq==='string'&&/^\d+\.\d+\.\d+/.exec(data.hq),st=document.querySelector('.preview-stamp');if(v&&st&&st.textContent!=='HQ '+v[0]+' · TEST VERSION')st.textContent='HQ '+v[0]+' · TEST VERSION';}
     const seen=new Set();

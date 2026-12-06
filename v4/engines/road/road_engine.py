@@ -39,7 +39,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.4.2'
+ENGINE_VERSION = '0.5.0'
 COMPONENT = 'road'
 CONTRACT = '1.0'
 TOMTOM_TILE = 'https://api.tomtom.com/maps/orbis/traffic/flow/raster/tile/{z}/{x}/{y}'
@@ -723,6 +723,155 @@ def snapshot(view=None) -> dict:
     return frame
 
 
+# ---- 0.5.0 traffic cameras ------------------------------------------------------------------------------------------
+# Rob 6 Dec 2026 13:30-13:35 ("I would like to add the free to view cameras to tpa, I believe london has a lot of them";
+# "good stuff"): Transport for London's JamCams - free open data, about 900 cameras, each a still picture and a short
+# clip refreshed every few minutes, credited "Powered by TfL Open Data". The engine only keeps the camera LIST (one TfL
+# request every 5 minutes, shared by everyone); a visitor who opens a camera loads its picture straight from TfL.
+# Served as its own map layer "cameras" (HQ: cameras = this engine + /cameras). Other areas (National Highways, Traffic
+# Scotland, ...) need a licence or sign-up first and can be added later as more sources.
+CAM_COMPONENT = 'cameras'
+CAM_ATTRIBUTION = 'Traffic cameras: Powered by TfL Open Data'
+CAM_LIST_URL = os.environ.get('TPA_CAMERAS_TFL_URL', 'https://api.tfl.gov.uk/Place/Type/JamCam').strip()
+if CAM_LIST_URL and not (CAM_LIST_URL.startswith('https://api.tfl.gov.uk/') or re.match(r'^http://127\.0\.0\.1:\d+/', CAM_LIST_URL)):
+    raise SystemExit('TPA_CAMERAS_TFL_URL must be TfL (or 127.0.0.1 for tests)')
+CAM_KEY = (os.environ.get('TFL_APP_KEY') or '').strip()      # optional: TfL works without one at this rate
+CAM_LIST_SECONDS = max(30, int(os.environ.get('TPA_CAMERAS_LIST_SECONDS', '300') or 300))
+CAM_SHOW_SPAN = 0.4            # degrees of latitude asked for (the page asks a little wider than it shows): about zoom 12 in
+CAM_MAX_PER_VIEW = 400
+# pictures and clips only ever from TfL's own camera store (or the test server)
+CAM_MEDIA = re.compile(r'^https://s3-eu-west-1\.amazonaws\.com/jamcams\.tfl\.gov\.uk/[0-9]{5}\.[0-9]{5}\.(jpg|mp4)$'
+                       + (r'|^http://127\.0\.0\.1:\d+/[0-9.]+\.(jpg|mp4)$' if CAM_LIST_URL.startswith('http://127.') else ''))
+CAM_VIEWS = {'north': 0, 'north east': 45, 'east': 90, 'south east': 135, 'south': 180, 'south west': 225, 'west': 270,
+             'north west': 315}
+CAMS: dict = {}                # id -> camera
+CAM = {'requests': 0, 'lastError': '', 'lastSuccessAt': 0.0, 'consecutiveErrors': 0}
+
+
+def cam_from(p: dict) -> dict | None:
+    if not isinstance(p, dict) or p.get('placeType') != 'JamCam':
+        return None
+    cid = str(p.get('id') or '')
+    lat, lon = p.get('lat'), p.get('lon')
+    if not re.fullmatch(r'JamCams_[0-9]{5}\.[0-9]{5}', cid) or not all(isinstance(v, (int, float)) for v in (lat, lon)):
+        return None
+    if not (UK[0] <= lat <= UK[2] and UK[1] <= lon <= UK[3]):
+        return None
+    props, newest = {}, ''
+    for a in p.get('additionalProperties') or []:
+        if isinstance(a, dict) and isinstance(a.get('key'), str):
+            props[a['key']] = str(a.get('value') or '')
+            if isinstance(a.get('modified'), str) and a['modified'] > newest:
+                newest = a['modified'][:24]
+    image, video = props.get('imageUrl', ''), props.get('videoUrl', '')
+    if not CAM_MEDIA.match(image):
+        return None
+    view = re.sub(r'[^A-Za-z ]', '', props.get('view', '')).strip()[:20]
+    return {'id': cid, 'name': re.sub(r'\s+', ' ', str(p.get('commonName') or 'Traffic camera')).strip()[:80],
+            'lat': round(float(lat), 6), 'lon': round(float(lon), 6), 'image': image,
+            'video': video if CAM_MEDIA.match(video) else '', 'view': view,
+            'available': props.get('available', 'true').lower() != 'false', 'modified': newest}
+
+
+def cam_fetch() -> None:
+    url = CAM_LIST_URL + (('&' if '?' in CAM_LIST_URL else '?') + 'app_key=' + CAM_KEY if CAM_KEY else '')
+    CAM['requests'] += 1
+    try:
+        req = Request(url, headers={'Accept': 'application/json', 'Accept-Encoding': 'gzip',
+                                    'User-Agent': 'TPA live map (tpalive.co.uk)'})
+        with urlopen(req, timeout=40, context=None if url.startswith('http://') else context()) as res:
+            raw = res.read(12_000_000)
+            if res.headers.get('Content-Encoding') == 'gzip':
+                raw = gzip.decompress(raw)
+        data = json.loads(raw.decode('utf-8'))
+        found = {c['id']: c for c in (cam_from(p) for p in (data if isinstance(data, list) else [])) if c}
+        if not found:
+            raise ValueError('no cameras in the answer')
+        with LOCK:
+            CAMS.clear()
+            CAMS.update(found)
+        CAM.update(lastError='', lastSuccessAt=time.time(), consecutiveErrors=0)
+    except HTTPError as exc:
+        CAM.update(lastError=f'tfl-http-{exc.code}', consecutiveErrors=CAM['consecutiveErrors'] + 1)
+    except (URLError, OSError, ValueError) as exc:
+        CAM.update(lastError='tfl-' + type(exc).__name__, consecutiveErrors=CAM['consecutiveErrors'] + 1)
+
+
+def cam_worker() -> None:
+    while True:
+        cam_fetch()
+        time.sleep(CAM_LIST_SECONDS if not CAM['consecutiveErrors'] else min(CAM_LIST_SECONDS, 60 * CAM['consecutiveErrors']))
+
+
+def cam_health() -> tuple[str, str]:
+    if not CAM_LIST_URL:
+        return 'unavailable', 'Traffic cameras switched off'
+    if not CAMS:
+        return ('stale', 'TfL cameras not answering · retrying') if CAM['consecutiveErrors'] else ('ready', 'Loading the cameras')
+    if CAM['consecutiveErrors'] >= 3:
+        return 'stale', 'TfL cameras not answering · showing the last list'
+    return 'ready', ''
+
+
+def cam_entity(c: dict, now: float) -> dict:
+    v = c['view'].lower()
+    # a camera TfL marks unavailable stays on the map, dimmed (variant jamcam-off): 'stale' would make it fade away
+    return {'id': 'cameras:' + c['id'], 'label': c['name'], 'variant': 'jamcam' if c['available'] else 'jamcam-off',
+            'quality': 'observed', 'observedAt': iso(now),
+            'position': {'lon': c['lon'], 'lat': c['lat'], 'headingDeg': CAM_VIEWS.get(v)},
+            'camera': {'image': c['image'], 'video': c['video'], 'view': c['view'], 'available': c['available'],
+                       'credit': 'TfL JamCam'}}
+
+
+def cam_snapshot(view=None) -> dict:
+    now = time.time()
+    h, notice = cam_health()
+    ents = []
+    if view is not None and h != 'unavailable':
+        s, w, n, e = view
+        with LOCK:
+            inside = [c for c in CAMS.values() if s <= c['lat'] <= n and w <= c['lon'] <= e]
+        if n - s > CAM_SHOW_SPAN:
+            notice = notice or ('Zoom in to see traffic cameras' if inside or not CAMS else 'Traffic cameras: London only so far')
+        elif not inside and CAMS and not notice:
+            notice = 'Traffic cameras: London only so far'
+        else:
+            clat, clon = (s + n) / 2, (w + e) / 2
+            inside.sort(key=lambda c: (c['lat'] - clat) ** 2 + (c['lon'] - clon) ** 2)
+            ents = [cam_entity(c, now) for c in inside[:CAM_MAX_PER_VIEW]]
+    frame = {'component': CAM_COMPONENT, 'contractVersion': CONTRACT, 'health': h,
+             'observedAt': iso(now), 'receivedAt': iso(now), 'expiresAt': iso(now + 600),
+             'nextPollAfterMs': 120000, 'attribution': CAM_ATTRIBUTION, 'entities': ents}
+    if notice:
+        frame['notice'] = notice
+    return frame
+
+
+def cam_details(eid: str) -> dict:
+    cid = eid[8:] if eid.startswith('cameras:') else eid
+    with LOCK:
+        c = CAMS.get(cid)
+    if not c:
+        return {'rows': []}
+    rows = [{'label': 'Looking', 'value': c['view'] or 'Not given'},
+            {'label': 'Picture', 'value': 'A new one every few minutes' if c['available'] else 'Camera not available just now'},
+            {'label': 'Source', 'value': 'Transport for London JamCams', 'more': True},
+            {'label': 'Camera', 'value': c['id'].replace('JamCams_', ''), 'more': True}]
+    return {'id': eid, 'rows': rows, 'camera': cam_entity(c, time.time())['camera'],
+            'note': 'Powered by TfL Open Data'}
+
+
+def cam_search(q: str) -> dict:
+    q = re.sub(r'\s+', ' ', q or '').strip().lower()[:60]
+    if len(q) < 3:
+        return {'results': []}
+    with LOCK:
+        found = [c for c in CAMS.values() if q in c['name'].lower()]
+    found.sort(key=lambda c: (not c['name'].lower().startswith(q), len(c['name'])))
+    return {'results': [{'id': 'cameras:' + c['id'], 'label': c['name'], 'badge': 'CAM', 'lat': c['lat'], 'lon': c['lon']}
+                        for c in found[:8]]}
+
+
 TILE_PATH = re.compile(r'^/tiles/(\d{1,2})/(\d{1,6})/(\d{1,6})\.png$')
 
 
@@ -764,6 +913,24 @@ class Handler(BaseHTTPRequestHandler):
                                                      'pausedForSeconds': max(0, round(INC['pausedUntil'] - time.time()))}})
         if path == '/snapshot':
             return self.json(200, snapshot(parse_view(split.query)))
+        if path.startswith('/cameras/'):                 # 0.5.0: the traffic cameras layer
+            from urllib.parse import parse_qs
+            q = {k: v[0] for k, v in parse_qs(split.query).items()}
+            if path == '/cameras/status':
+                h, notice = cam_health()
+                with LOCK:
+                    n = len(CAMS)
+                return self.json(200, {'component': CAM_COMPONENT, 'engine': 'tpa-road-engine', 'engineVersion': ENGINE_VERSION,
+                                       'contractVersion': CONTRACT, 'live': True, 'health': h, 'notice': notice,
+                                       'cameras': n, 'listRequestsThisRun': CAM['requests'], 'lastError': CAM['lastError'],
+                                       'lastSuccessAt': iso(CAM['lastSuccessAt']) if CAM['lastSuccessAt'] else None})
+            if path == '/cameras/snapshot':
+                return self.json(200, cam_snapshot(parse_view(split.query)))
+            if path == '/cameras/details':
+                return self.json(200, cam_details(q.get('id', '')[:140]))
+            if path == '/cameras/search':
+                return self.json(200, cam_search(q.get('q', '')))
+            return self.json(404, {'error': 'not found'})
         if path == '/details':
             want = ''
             for part in split.query.split('&'):
@@ -794,12 +961,15 @@ def main() -> None:
     port = int(os.environ.get('TPA_ROAD_ENGINE_PORT', '8782'))
     for _ in range(INC_WORKERS):
         threading.Thread(target=inc_worker, daemon=True).start()
+    if CAM_LIST_URL:
+        threading.Thread(target=cam_worker, daemon=True).start()   # 0.5.0
     with ThreadingHTTPServer(('127.0.0.1', port), Handler) as server:
         print('=' * 60, flush=True)
         print(f'TPA ROAD TRAFFIC ENGINE {ENGINE_VERSION} on http://127.0.0.1:{port}/ (this PC only)', flush=True)
         print('TomTom key: ' + ('set for this session' if KEY else 'NOT SET - no traffic will be fetched'), flush=True)
         used = USAGE['requests'] if USAGE['month'] == month() else 0
         print(f'TomTom requests this month: {used} of safety limit {MONTHLY_CAP}', flush=True)
+        print('Traffic cameras: ' + ('TfL JamCams' if CAM_LIST_URL else 'switched off'), flush=True)
         print('Keep this window open. Close it to stop road traffic only.', flush=True)
         print('=' * 60, flush=True)
         server.serve_forever()

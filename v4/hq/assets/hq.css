@@ -365,6 +365,18 @@ body.vector-ready .vector-map{z-index:4}
 .marker-layer .review-pin.road{background:transparent;border:0;box-shadow:none;padding:0;width:max(20px,calc(34px*var(--pin-s,1)));height:max(20px,calc(34px*var(--pin-s,1)));border-radius:0}
 .review-pin.road .review-art.road-sign svg{width:100%;height:100%;filter:drop-shadow(0 1px 2px #000a)}
 .marker-layer .review-pin.road.selected-pin{outline:2px solid #ffd23f;outline-offset:2px;border-radius:6px}
+/* 4.130.0: traffic cameras - a small blue camera sign on the map, and the camera's latest picture in its box */
+.marker-layer .review-pin.cameras{background:transparent;border:0;box-shadow:none;padding:0;width:max(18px,calc(28px*var(--pin-s,1)));height:max(18px,calc(28px*var(--pin-s,1)));border-radius:0}
+.review-pin.cameras .review-art.road-sign svg{width:100%;height:100%;filter:drop-shadow(0 1px 2px #000a)}
+.marker-layer .review-pin.cameras.selected-pin{outline:2px solid #ffd23f;outline-offset:2px;border-radius:6px}
+.marker-layer .review-pin.cameras .cam-off{opacity:.5}
+.detail-picture.cameras{position:relative;padding:0;overflow:hidden;background:#0d1626;border-radius:8px;min-height:120px;display:block}
+.detail-picture.cameras img,.detail-picture.cameras video{display:block;width:100%;height:auto;aspect-ratio:352/288;object-fit:cover;background:#0d1626;cursor:default}
+.detail-picture.cameras .cam-msg{display:block;padding:44px 12px;text-align:center;color:#c9d6e4;font-size:13px}
+.detail-picture.cameras .cam-bar{display:flex;align-items:center;gap:6px;padding:5px 7px;background:#0d1626;color:#e8eef5;font-size:11px}
+.detail-picture.cameras .cam-credit{flex:1;opacity:.9}
+.detail-picture.cameras .cam-btn{border:1px solid #5b7590;background:#16263a;color:#fff;border-radius:6px;padding:3px 9px;font-size:12px;font-weight:600}
+.detail-picture.cameras .cam-btn:hover{background:#21374f}
 
 /* 4.45.0: airport vehicles and towers - small, no frame (they only show close in) */
 .marker-layer .review-pin.air.k-ground{background:transparent;border:0;box-shadow:none;padding:0;width:28px;height:28px}
@@ -486,6 +498,7 @@ body.vector-ready .vector-map{z-index:4}
 .marker-layer .review-pin.busstations svg{width:calc(24px*var(--pin-s,1));height:calc(24px*var(--pin-s,1))}
 .review-pin.busstations svg .acc{fill:#ffc94a}
 .layer-icon.busstations{background:#0f3322;color:#d6ffe4;border:1px solid #3f8f5e}
+.layer-icon.cameras{background:#1d5fb4;color:#fff;border:1px solid #6d9be0}   /* 4.130.0 */
 .bus-board.bus-station .board-cols,.bus-board.bus-station .board-row{grid-template-columns:44px 1fr 40px 62px}
 .bus-board.bus-station .board-cols span:nth-child(3),.bus-board.bus-station .b-plat{text-align:center}
 .route-chip.in-row{margin-right:6px;font-size:12px;vertical-align:1px}

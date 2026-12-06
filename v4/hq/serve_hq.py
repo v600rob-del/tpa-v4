@@ -33,7 +33,7 @@ import time
 import html as htmllib
 
 ROOT = Path(__file__).resolve().parent
-COMPONENTS = ('air', 'sea', 'rail', 'bus', 'road', 'stations', 'stops', 'busstations')   # 4.52.0: stations and their live boards; 4.53.0: bus stops; 4.54.0: bus stations
+COMPONENTS = ('air', 'sea', 'rail', 'bus', 'road', 'stations', 'stops', 'busstations', 'cameras')   # 4.130.0: traffic cameras; 4.52.0: stations and their live boards; 4.53.0: bus stops; 4.54.0: bus stations
 PLANE_BOX = ('lancaster','citationxls','h145','s92','aw169','aw189','challenger','learjet45','gulfstream','phenom300','pc12','da40','da42','a340','belugaxl','rc135','hunter','spitfire','hurricane','dakota','chipmunk','h135','aw139','merlin','kc135','voyager','p8','phenom','c130','f35','viking','chinook','a400m','c17','c5m','falcon900','a320','b737','b787','b777','a220','atr72','tutor','prefect','cessna','piper','typhoon','kingair','airliner','widebody','turboprop','bizjet','light','helicopter','cargo','miltransport','a330','a350','embraer','robinson','trainer','glider','milheli','police','ambulance','coastguard','a380','b747','b767','apache','wildcat','twinotter','global','falcon','texan','l159','emer','gnd','twr')   # 4.43.0: plane box pictures
 PUBLIC = {'/', '/index.html', '/assets/hq.css', '/assets/tpa-theme.css', '/assets/hq.js', '/assets/tpa-basemap-loader.js', '/assets/transport-vector-layer.js', '/data/uk-geography.json', '/data/site-config.json', '/assets/geoff.jpg', '/user', '/kids', '/full', '/planes', '/assets/kids-sounds.js', '/assets/bus-replay.js', '/assets/bus-fresh.js'} | {'/assets/kids/'+f for f in ('bus-horn.mp3','bus-horn2.mp3','bus-engine.mp3','train-chuff.mp3','train-whistle.mp3','train-horn.mp3','train-track.mp3','plane-flyby.mp3','plane-takeoff.mp3','CREDITS.txt')} | {'/assets/icons/bus.webp', '/assets/icons/train.webp', '/assets/buses/bus.webp', '/assets/icons/busstation.webp', '/assets/icons/trainstation.webp', '/assets/icons/busstop.webp'} | {'/assets/buses/'+k+'.webp' for k in ('dd','sd','coach','mini')} | {'/assets/planes/box/'+k+'.webp' for k in PLANE_BOX} | {'/assets/planes/'+k+'.webp' for k in ('airliner','widebody','turboprop','bizjet','light','helicopter','cargo','fighter','glider','balloon','tanker','miltransport','milheli','milhelicopter','surveillance','policeheli','policeplane','ambulanceheli','ambulanceplane','coastguardheli','coastguardplane','icon-emer','icon-gnd','icon-twr')} | {'/assets/trains/'+k+'.webp' for k in ('c800','c390','c43','c220','c150','c158','c170','c195','c345','c700','c755','c387','c66','c165','c777','c350','c385','c323','c185','c395','c380','c333','celectric','cdiesel')}   # 4.11.1: kids recordings   # 4.9.0: /user = the page as a standard user sees it   # 4.7.0: Geoff (owner's cat) on the welcome screen
 # 4.14.0 (owner 3 Nov 20:35: "more professional", its own look): TPA's own signage type, served from here (no outside requests)
@@ -61,7 +61,7 @@ def app_page(raw, query, path=''):
     return raw
 
 
-HQ_VERSION = '4.129.1'   # 4.129.1: menu and welcome-board pictures no longer shown as negatives on cream; 4.129.0: planes smooth from the first second - each plane's last reports sent on opening (recent=1); 4.128.2: every real aircraft (unknown kind too) on the plane replay; 4.128.1: parked and taxiing planes keep their own heading (no swinging on position wobble), plane icons turn at most 45°/s; 4.128.0: 21 more plane box pictures (Rob 5 Dec), Dakota C47 code drawn as the Dakota shape; 4.127.0: plane replay - planes drawn ~25 s behind live along their real reports (no guessing, spins or reversing; ?planemove=0 = old); 4.126.0: plane icons turn at a flyable rate, never snap; 4.125.0: plane icons turn the short way (no spins past north); 4.124.0: Spotlight and height-coloured full trails for everyone; 4.123.1: trail gaps dashed; 4.123.0: full plane tracks coloured by height (preview ?track=1); 4.122.0: microlights drawn as light aircraft; 4.121.0: ten more plane box pictures (Rob 3 Dec); 4.120.0: no Chinook for other military helicopters, tighter Spotlight ring; 4.119.0: Spotlight preview (?spotlight=1); 4.114.1: bustimes.org credit (site-config only); 4.115.0: real photos open bigger on a click; 4.115.1: no text over small photos; 4.116.0: Flickr search link for a bus; 4.117.0: cream preview ?cream=1; 4.118.0: cream for everyone
+HQ_VERSION = '4.130.0'   # 4.130.0: London's traffic cameras (TfL JamCams) as a map layer; 4.129.1: menu and welcome-board pictures no longer shown as negatives on cream; 4.129.0: planes smooth from the first second - each plane's last reports sent on opening (recent=1); 4.128.2: every real aircraft (unknown kind too) on the plane replay; 4.128.1: parked and taxiing planes keep their own heading (no swinging on position wobble), plane icons turn at most 45°/s; 4.128.0: 21 more plane box pictures (Rob 5 Dec), Dakota C47 code drawn as the Dakota shape; 4.127.0: plane replay - planes drawn ~25 s behind live along their real reports (no guessing, spins or reversing; ?planemove=0 = old); 4.126.0: plane icons turn at a flyable rate, never snap; 4.125.0: plane icons turn the short way (no spins past north); 4.124.0: Spotlight and height-coloured full trails for everyone; 4.123.1: trail gaps dashed; 4.123.0: full plane tracks coloured by height (preview ?track=1); 4.122.0: microlights drawn as light aircraft; 4.121.0: ten more plane box pictures (Rob 3 Dec); 4.120.0: no Chinook for other military helicopters, tighter Spotlight ring; 4.119.0: Spotlight preview (?spotlight=1); 4.114.1: bustimes.org credit (site-config only); 4.115.0: real photos open bigger on a click; 4.115.1: no text over small photos; 4.116.0: Flickr search link for a bus; 4.117.0: cream preview ?cream=1; 4.118.0: cream for everyone
 TILES_DIR = os.environ.get('TPA_HQ_TILES_DIR', '').strip()   # 4.56.0: tests only
 # 4.89.0 (Rob 18 Nov 18:17-18:31, "Find Geoff"): one Geoff bus per nation each day, picked from the bus engine's
 # published city files (read only; the bus engine is not asked anything). See geoff.py.
@@ -145,6 +145,13 @@ for _pair in os.environ.get('TPA_HQ_ENGINES', '').split(','):
     _m = re.fullmatch(r'http://(127\.0\.0\.1|10(\.\d{1,3}){3}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}|192\.168(\.\d{1,3}){2}):\d{2,5}(?P<path>/[a-z]{1,20})?', _url.strip())
     if _name in COMPONENTS and _m and _m.group('path') in (None, '/' + _name):
         ENGINES[_name] = _url.strip()
+# 4.130.0 (Rob 6 Dec 13:30, London's traffic cameras): the road engine (0.5.0) also serves the cameras layer under /cameras;
+# unless the server names it itself, it is the road engine's
+if 'road' in ENGINES and 'cameras' not in ENGINES and re.fullmatch(r'http://[0-9.]+:\d{2,5}', ENGINES['road']):
+    ENGINES['cameras'] = ENGINES['road'] + '/cameras'
+# 4.130.0: a camera's picture and clip load straight from TfL's camera store (the engine only gives their addresses)
+CAM_MEDIA_HOST = 'https://s3-eu-west-1.amazonaws.com'
+CAM_MEDIA = re.compile(r'https://s3-eu-west-1\.amazonaws\.com/jamcams\.tfl\.gov\.uk/[0-9]{5}\.[0-9]{5}\.(jpg|mp4)')
 # 4.0.9: owner decision 30 Oct 2026. A component can be "parked" by server
 # setting (e.g. TPA_HQ_PARKED=sea). HQ code is unchanged per component: the
 # socket simply reports unavailable/coming soon and serves no data, even if a
@@ -754,7 +761,8 @@ class HQHandler(SimpleHTTPRequestHandler):
             ('Referrer-Policy','same-origin'),('Cross-Origin-Resource-Policy','same-origin'),
             ('Permissions-Policy','geolocation=(), camera=(), microphone=()'),
             ('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-             f"img-src 'self' data: blob:{' '+OFM if BASEMAP=='direct' else ''}{' '+SAT_HOSTS if SAT_KEY else ''}; font-src 'self'; manifest-src 'self'; "
+             f"img-src 'self' data: blob:{' '+OFM if BASEMAP=='direct' else ''}{' '+SAT_HOSTS if SAT_KEY else ''}{' '+CAM_MEDIA_HOST if 'cameras' in ENGINES else ''}; font-src 'self'; manifest-src 'self'; "
+             f"{'media-src '+CAM_MEDIA_HOST+'; ' if 'cameras' in ENGINES else ''}"
              f"connect-src 'self'{' '+OFM if BASEMAP=='direct' else ''}; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")):
             self.send_header(name,value)
         # 4.1.0: the page's own files are re-checked on every visit (a quick "not modified"
@@ -913,6 +921,11 @@ class HQHandler(SimpleHTTPRequestHandler):
                                 if isinstance(s.get(k),str) and re.fullmatch(r'[0-2]\d:[0-5]\d',s[k]):item[k]=s[k]
                             stops.append(item)
                         if len(stops)>=2:body['stops']=stops
+                    cam=d.get('camera') if parts[4]=='cameras' else None   # 4.130.0: a traffic camera's picture and clip (TfL's own addresses only)
+                    if isinstance(cam,dict) and isinstance(cam.get('image'),str) and CAM_MEDIA.fullmatch(cam['image']):
+                        body['camera']={'image':cam['image'],'available':cam.get('available') is not False,
+                                        **({'video':cam['video']} if isinstance(cam.get('video'),str) and CAM_MEDIA.fullmatch(cam['video']) else {}),
+                                        **({'view':re.sub(r'[^A-Za-z ]','',cam['view'])[:20]} if isinstance(cam.get('view'),str) else {})}
                     board=clean_board(d.get('board'))   # 4.52.0: a live station board (departures, arrivals, alerts)
                     if board:body['board']=board
                     return self.json_reply(200,body)
