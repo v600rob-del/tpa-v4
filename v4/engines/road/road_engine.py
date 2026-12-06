@@ -39,7 +39,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.5.0'
+ENGINE_VERSION = '0.5.1'
 COMPONENT = 'road'
 CONTRACT = '1.0'
 TOMTOM_TILE = 'https://api.tomtom.com/maps/orbis/traffic/flow/raster/tile/{z}/{x}/{y}'
@@ -766,7 +766,7 @@ def cam_from(p: dict) -> dict | None:
     image, video = props.get('imageUrl', ''), props.get('videoUrl', '')
     if not CAM_MEDIA.match(image):
         return None
-    view = re.sub(r'[^A-Za-z ]', '', props.get('view', '')).strip()[:20]
+    view = re.sub(r'\s+', ' ', re.sub(r'[^A-Za-z0-9 &/-]', '', props.get('view', ''))).strip()[:40]   # 0.5.1: 40 ("Zoom Kingsway Tunnel")
     return {'id': cid, 'name': re.sub(r'\s+', ' ', str(p.get('commonName') or 'Traffic camera')).strip()[:80],
             'lat': round(float(lat), 6), 'lon': round(float(lon), 6), 'image': image,
             'video': video if CAM_MEDIA.match(video) else '', 'view': view,
@@ -853,12 +853,11 @@ def cam_details(eid: str) -> dict:
         c = CAMS.get(cid)
     if not c:
         return {'rows': []}
-    rows = [{'label': 'Looking', 'value': c['view'] or 'Not given'},
+    rows = [{'label': 'View', 'value': c['view'] or 'Not given'},
             {'label': 'Picture', 'value': 'A new one every few minutes' if c['available'] else 'Camera not available just now'},
             {'label': 'Source', 'value': 'Transport for London JamCams', 'more': True},
             {'label': 'Camera', 'value': c['id'].replace('JamCams_', ''), 'more': True}]
-    return {'id': eid, 'rows': rows, 'camera': cam_entity(c, time.time())['camera'],
-            'note': 'Powered by TfL Open Data'}
+    return {'id': eid, 'rows': rows, 'camera': cam_entity(c, time.time())['camera']}   # 0.5.1: the credit is on the picture (once)
 
 
 def cam_search(q: str) -> dict:

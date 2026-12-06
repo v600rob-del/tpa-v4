@@ -19,7 +19,7 @@
    4.129.1 (Rob 5 Dec 13:34 "are these photo negatives now?"): a picture inside something already flipped back (the menu's
    layer icons, the welcome board) was flipped a third time and showed as a negative; it is now left alone there. */
 html.cream :is(.sidebar,.map-selection,.tpa-dialog,.support-card,.welcome-card,.toast,.map-controls,.map-bottom>*,.crumb,.glass-chip,.follow-menu,.menu-tab,.sidebar-close,.control-button,.town-bubble,.bubble-tip):not(:is(.sidebar,.map-selection,.tpa-dialog,.support-card,.welcome-card,.toast,.map-controls,.map-bottom>*,.crumb,.glass-chip,.follow-menu,.menu-tab,.sidebar-close,.control-button,.town-bubble,.bubble-tip) *){filter:invert(1) hue-rotate(180deg)}
-html.cream :is(.sidebar,.map-selection,.tpa-dialog,.support-card,.welcome-card,.toast,.map-controls,.map-bottom>*,.crumb,.glass-chip,.follow-menu,.menu-tab,.sidebar-close,.control-button,.town-bubble,.bubble-tip) :is(.detail-picture,img:not(:is(.detail-picture,.layer-icon,.flapboard,.plate,.uk-plate,.reg-plate) img),canvas,video,.layer-icon,.plate,.uk-plate,.reg-plate,.flapboard){filter:invert(1) hue-rotate(180deg)}
+html.cream :is(.sidebar,.map-selection,.tpa-dialog,.support-card,.welcome-card,.toast,.map-controls,.map-bottom>*,.crumb,.glass-chip,.follow-menu,.menu-tab,.sidebar-close,.control-button,.town-bubble,.bubble-tip) :is(.detail-picture,img:not(:is(.detail-picture,.layer-icon,.flapboard,.plate,.uk-plate,.reg-plate) img),canvas:not(.detail-picture canvas),video:not(.detail-picture video),.layer-icon,.plate,.uk-plate,.reg-plate,.flapboard){filter:invert(1) hue-rotate(180deg)}
 body{font-family:'TPA Sans',Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',Arial,sans-serif;font-feature-settings:'lnum' 1}
 
 /* ---- side menu ---- */

@@ -144,7 +144,6 @@ class Cameras4_130_0(unittest.TestCase):
         status, d, _ = self.get('/api/v4/components/cameras/details?id=' + quote('cameras:JamCams_00001.01001'))
         self.assertEqual(d['camera'], {'image': S3 + '00001.01001.jpg', 'video': S3 + '00001.01001.mp4',
                                        'available': True, 'view': 'West'})
-        self.assertEqual(d['note'], 'Powered by TfL Open Data')
         with base.OPEN(f'http://127.0.0.1:{self.port}/', timeout=10) as r:
             csp = r.headers['Content-Security-Policy']
         self.assertIn("media-src https://s3-eu-west-1.amazonaws.com;", csp)
@@ -176,6 +175,14 @@ class Cameras4_130_0(unittest.TestCase):
             self.assertEqual(page.evaluate("[...document.querySelectorAll('.detail-picture.cameras .cam-btn')].map(b=>b.textContent)"),
                              ['Refresh', 'Play clip'])
             self.assertFalse(page.evaluate("!!document.querySelector('.map-selection .follow-button')"), 'a camera does not move')
+            # 4.130.1 (Rob 14:03 "shouldnt the video play in the window?"): the picture full width at its own shape, the buttons
+            # in their bar under it (not the box's close-button style)
+            # (no internet in the test: the picture fails, so it is put back in view to measure the space it gets)
+            box = page.evaluate("(()=>{const d=document.querySelector('.detail-picture.cameras');d.querySelector('img').hidden=false;"
+                                "d.querySelector('.cam-msg').hidden=true;const b=d.getBoundingClientRect();"
+                                "return {w:b.width,h:b.height,pos:[...document.querySelectorAll('.cam-btn')].map(x=>getComputedStyle(x).position)}})()")
+            self.assertGreater(box['h'], box['w'] * 0.75, box)
+            self.assertEqual(box['pos'], ['static', 'static'])
             page.click('.detail-picture.cameras .cam-btn:nth-of-type(2)')
             wait_until(page, "!!document.querySelector('.detail-picture.cameras video')||!document.querySelector('.detail-picture.cameras .cam-msg').hidden", 5)
             # no internet in the test: the clip fails and the box says so, or it is still trying - never an error on the page

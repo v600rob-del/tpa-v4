@@ -639,7 +639,7 @@ const CAM_SRC=/^https:\/\/s3-eu-west-1\.amazonaws\.com\/jamcams\.tfl\.gov\.uk\/[
 function cameraPicture(c){const box=document.createElement('div');box.className='detail-picture cameras real';
   if(!c||!CAM_SRC.test(c.image||'')){box.hidden=true;return box;}
   const stamp=()=>'?t='+Math.floor(Date.now()/60000);   // at most one fresh copy a minute
-  const img=document.createElement('img');img.alt='Latest picture from this traffic camera'+(c.view?', looking '+c.view.toLowerCase():'');
+  const img=document.createElement('img');img.alt='Latest picture from this traffic camera'+(c.view?', view: '+c.view:'');
   img.decoding='async';img.referrerPolicy='no-referrer';img.src=c.image+stamp();
   const say=document.createElement('span');say.className='cam-msg';say.hidden=true;
   img.addEventListener('error',()=>{img.hidden=true;say.hidden=false;say.textContent=c.available===false?'This camera is not available just now':'The picture could not be loaded just now';});
@@ -652,7 +652,8 @@ function cameraPicture(c){const box=document.createElement('div');box.className=
     play.addEventListener('click',ev=>{ev.stopPropagation();let v=box.querySelector('video');
       if(!v){v=document.createElement('video');v.muted=true;v.playsInline=true;v.autoplay=true;v.controls=true;v.preload='auto';v.src=c.video+stamp();
         v.addEventListener('error',()=>{v.remove();img.hidden=false;say.hidden=false;say.textContent='The clip could not be loaded just now';},{once:true});
-        img.hidden=true;box.insertBefore(v,bar);}else v.play?.();});
+        img.hidden=true;box.insertBefore(v,bar);}
+      v.play?.()?.catch?.(()=>{});});   // 4.130.1: start it straight away (autoplay alone did not)
     bar.append(play);}
   box.append(img,say,bar);return box;}
 async function loadDetails(e,box){
