@@ -371,7 +371,10 @@ body.vector-ready .vector-map{z-index:4}
 .marker-layer .review-pin.cameras.selected-pin{outline:2px solid #ffd23f;outline-offset:2px;border-radius:6px}
 .marker-layer .review-pin.cameras .cam-off{opacity:.5}
 .detail-picture.cameras{position:relative;padding:0;overflow:hidden;background:#0d1626;border-radius:8px;height:auto;min-height:120px;display:block;aspect-ratio:auto}
-.detail-picture.cameras img,.detail-picture.cameras video{display:block;width:100%;height:auto;aspect-ratio:352/288;object-fit:cover;background:#0d1626;cursor:default}
+.detail-picture.cameras img,.detail-picture.cameras video{display:block;width:100%;height:auto;aspect-ratio:352/288;object-fit:contain;background:#0d1626;cursor:default}
+/* 4.130.2 (Rob 6 Dec 16:24 "when you full screen a camera it cuts the top off"): full screen shows the whole picture, black at the sides */
+.detail-picture.cameras video:fullscreen{width:100%;height:100%;aspect-ratio:auto;object-fit:contain;background:#000}
+.detail-picture.cameras video:-webkit-full-screen{width:100%;height:100%;aspect-ratio:auto;object-fit:contain;background:#000}
 .detail-picture.cameras .cam-msg{display:block;padding:44px 12px;text-align:center;color:#c9d6e4;font-size:13px}
 .detail-picture.cameras .cam-bar{display:flex;align-items:center;gap:6px;padding:5px 7px;background:#0d1626;color:#e8eef5;font-size:11px}
 .detail-picture.cameras .cam-credit{flex:1;opacity:.9}

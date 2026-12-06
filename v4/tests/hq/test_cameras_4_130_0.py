@@ -183,6 +183,11 @@ class Cameras4_130_0(unittest.TestCase):
                                 "return {w:b.width,h:b.height,pos:[...document.querySelectorAll('.cam-btn')].map(x=>getComputedStyle(x).position)}})()")
             self.assertGreater(box['h'], box['w'] * 0.75, box)
             self.assertEqual(box['pos'], ['static', 'static'])
+            # 4.130.2 (Rob 16:24 "when you full screen a camera it cuts the top off"): never cropped, in the box or full screen
+            fit = page.evaluate("(()=>{const v=document.createElement('video');document.querySelector('.detail-picture.cameras').append(v);"
+                                "const f=getComputedStyle(v).objectFit;v.remove();return [f,[...document.styleSheets].some(s=>{try{return [...s.cssRules].some(r=>"
+                                "(r.selectorText||'').includes('video:fullscreen')&&r.style.objectFit==='contain')}catch(e){return false}})]})()")
+            self.assertEqual(fit, ['contain', True])
             page.click('.detail-picture.cameras .cam-btn:nth-of-type(2)')
             wait_until(page, "!!document.querySelector('.detail-picture.cameras video')||!document.querySelector('.detail-picture.cameras .cam-msg').hidden", 5)
             # no internet in the test: the clip fails and the box says so, or it is still trying - never an error on the page
