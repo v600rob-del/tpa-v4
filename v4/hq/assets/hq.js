@@ -1346,8 +1346,10 @@ function trailFrom(e,d){
   const ok=d.trail.map((p,i)=>[p,i]).filter(([p])=>Array.isArray(p)&&validNum(p[0])&&validNum(p[1])&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90).slice(-400);
   const pts=ok.map(([p])=>[p[1],p[0]]);
   const alts=Array.isArray(d.trailAlt)&&d.trailAlt.length===d.trail.length?ok.map(([,i])=>validNum(d.trailAlt[i])?d.trailAlt[i]:null):null;
+  // 4.130.3: when each point was reported (planes engine 0.17.1), so the trail can be cut at the moment the icon shows
+  const times=Array.isArray(d.trailTime)&&d.trailTime.length===d.trail.length?ok.map(([,i])=>Number.isFinite(d.trailTime[i])?d.trailTime[i]:null):null;
   if(TRAIL.id!==e.id)TRAIL.drawn=[];
-  TRAIL.id=e.id;TRAIL.pts=pts;TRAIL.alts=alts;TRAIL.base=null;}
+  TRAIL.id=e.id;TRAIL.pts=pts;TRAIL.alts=alts;TRAIL.times=times&&times.every(v=>v!=null)?times:null;TRAIL.base=null;}
 function trailSmooth(pts){   // 4.100.0: [lat, lon] -> a gentle curve with the same two ends
   if(pts.length<3)return pts;
   let p=pts.map((q,i)=>i===0||i===pts.length-1?q:[(pts[i-1][0]+2*q[0]+pts[i+1][0])/4,(pts[i-1][1]+2*q[1]+pts[i+1][1])/4]);
@@ -1398,11 +1400,17 @@ function setTrail(ll){
     k.innerHTML='<span>Height</span><i></i><b><em>0</em><em>10k</em><em>20k</em><em>30k</em><em>40k ft</em></b>';
     (document.querySelector('.map-section')||document.body).append(k);TRAIL.key=k;}}
 function dropColourTrail(){if(TRAIL.parts){TRAIL.parts.forEach(p=>p.remove());TRAIL.parts=null;TRAIL.partsFor=null;}if(TRAIL.key){TRAIL.key.remove();TRAIL.key=null;}}
+// 4.130.3 (Rob 8 Dec 09:41 + 10:06, Typhoon COBRA011 flying laps near Hull: the trail ran down an earlier pass, then cut
+// across at an impossible angle to the plane; after a refresh it showed the last 30 minutes properly). The reports were cut
+// where the trail came NEAREST the icon - for a plane crossing its own path, an earlier lap. Now, when the reports carry
+// their times, they are cut by TIME: every report up to the moment the icon shows when the trail starts following it
+// (25 s behind live for a replayed plane). Without times: nearest, as before.
 function trailLine(pin){   // 4.100.0: reports up to where the icon's own path begins, then that path, smoothed; ends at the icon
   const t=performance.now(),D=TRAIL.drawn;
-  if(!D.length||t-D[D.length-1][2]>=1000){D.push([pin.lat,pin.lon,t]);while(D.length&&t-D[0][2]>600000)D.shift();TRAIL.base=null;}
+  if(!D.length||t-D[D.length-1][2]>=1000){D.push([pin.lat,pin.lon,t,serverNow()-(PLANE_REPLAY&&PTRACK.has('air:'+TRAIL.id)?PLANE_DELAY_MS:0)]);while(D.length&&t-D[0][2]>600000)D.shift();TRAIL.base=null;}
   if(!TRAIL.base){let cut=TRAIL.pts.length;
-    if(D.length){let best=Infinity;const c=Math.cos(D[0][0]*Math.PI/180);
+    if(D.length&&TRAIL.times){cut=0;while(cut<TRAIL.times.length&&TRAIL.times[cut]<=D[0][3])cut++;}
+    else if(D.length){let best=Infinity;const c=Math.cos(D[0][0]*Math.PI/180);
       TRAIL.pts.forEach((q,i)=>{const d=(q[0]-D[0][0])**2+((q[1]-D[0][1])*c)**2;if(d<best){best=d;cut=i;}});}
     TRAIL.baseCut=cut;TRAIL.baseTotal=cut+D.length;TRAIL.base=trailSmooth([...TRAIL.pts.slice(0,cut),...D.map(q=>[q[0],q[1]])]);}
   return [...TRAIL.base,[pin.lat,pin.lon]];}

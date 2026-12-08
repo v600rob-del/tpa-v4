@@ -39,7 +39,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.17.0'
+ENGINE_VERSION = '0.17.1'
 COMPONENT = 'air'
 CONTRACT = '1.0'
 ADSBLOL_POINT = 'https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}'
@@ -1384,6 +1384,7 @@ def details(entity_id: str, full: bool = False) -> dict:
     if len(pts) >= 2:
         out['trail'] = [[p[1], p[2]] for p in pts]    # 0.11.0: where it has been ([lon, lat]); 0.15.0: 30 minutes
         out['trailAlt'] = [p[3] if isinstance(p[3], int) and -2000 <= p[3] <= 90_000 else None for p in pts]   # 0.15.0: height (ft)
+        out['trailTime'] = [int(p[0] * 1000) for p in pts]   # 0.17.1: when (ms): the map cuts the trail by time, not by nearness
     cat = a.get('category') or ''
     add('Kind code', f'{cat} ({CATEGORY[cat]})' if cat in CATEGORY else cat)
     ago = max(0, round(time.time() - a['reported'])) if a.get('reported') else None

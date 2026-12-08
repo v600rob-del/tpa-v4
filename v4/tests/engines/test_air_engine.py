@@ -435,6 +435,10 @@ class AirEngine(unittest.TestCase):
         self.assertGreater(len(full['trail']), len(plain.get('trail') or []))
         self.assertEqual(len(full['trailAlt']), len(full['trail']))
         self.assertEqual(full['trailAlt'][0], 0, 'on the ground = 0 ft')
+        # 0.17.1 (Rob 8 Dec, a jet flying laps): each point's time (ms), oldest first, so the map can cut the trail by time
+        self.assertEqual(len(full['trailTime']), len(full['trail']))
+        self.assertEqual(full['trailTime'], sorted(full['trailTime']))
+        self.assertLess(abs(full['trailTime'][-1] / 1000 - time.time()), 3600)
         self.assertEqual(full['trail'][-1], [-0.42, 53.85], 'ends with our own newest report')
         json.loads(get(f'{base}/details?id=air:4ca1b2&full=1')[2])
         self.assertEqual(len(calls), 1, 'shared: not asked again within 2 minutes')
