@@ -53,7 +53,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-ENGINE_VERSION = '1.8.1'   # 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
+ENGINE_VERSION = '1.8.2'   # 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
 COMPONENT = 'rail'
 CONTRACT = '1.0'
 ATTRIBUTION = ('Trains: contains information of Network Rail Infrastructure Limited (Data Feeds Licence) · platforms © OpenStreetMap contributors · '

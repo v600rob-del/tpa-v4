@@ -34,7 +34,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 from pathlib import Path
 
-VERSION = '1.8.1'   # 1.8.1 (9 Dec 2026, first live run: 115 of 1133 unreadable): say WHY, keep a few examples
+VERSION = '1.8.2'   # 1.8.2 (9 Dec 2026): a message listing no units clears that train (type 9002); 1.8.1 (9 Dec 2026, first live run: 115 of 1133 unreadable): say WHY, keep a few examples
 BROKER = (os.environ.get('TPA_RAIL_CONSIST_BROKER') or 'pkc-z3p1v0.europe-west2.gcp.confluent.cloud:9092').strip()
 TOPIC = (os.environ.get('TPA_RAIL_CONSIST_TOPIC') or 'prod-1033-Passenger-Train-Allocation-and-Consist-1_0').strip()
 USER = (os.environ.get('TPA_RDM_CONSIST_USER') or '').strip()
@@ -62,7 +62,8 @@ STORE = {}          # 'UID|YYYY-MM-DD' -> compact JSON text (decoded only when s
 OFFSETS = {}        # partition -> next offset to read
 STATUS = {'connected': False, 'lastError': '' if CONFIGURED else 'not-set-up', 'messages': 0, 'trainsUpdated': 0,
           'deleted': 0, 'otherMessages': 0, 'unreadable': 0, 'skippedCompression': '', 'lastMessageAt': 0.0,
-          'partitions': 0, 'kb': 0, 'savedAt': 0.0, 'restored': 0, 'loginRefusals': 0, 'unreadableWhy': {}}
+          'partitions': 0, 'kb': 0, 'savedAt': 0.0, 'restored': 0, 'loginRefusals': 0, 'unreadableWhy': {},
+          'clearedNoUnits': 0}
 
 
 class KafkaError(Exception):
@@ -610,6 +611,11 @@ def parse(value: bytes):
     key = f'{uid}|{day}'
     if _text(root, 'MessageStatus') == '3':       # the train company withdrew this train's allocation
         return ('delete', key, None)
+    if not allocations:
+        # 1.8.2 (first live run: 123 of these, message type 9002): the train is named but no units are listed. Each
+        # message is the whole current picture for its train, so it now has nothing allocated: forget what we had,
+        # so a box never shows units that have been taken off. (Worst case: no carriage line, never a wrong one.)
+        return ('clear', key, None)
     legs, faults = {}, {}
     for a in allocations:
         window = (uk_time(_text(a, 'AllocationOriginDateTime')), uk_time(_text(a, 'AllocationDestinationDateTime')))
@@ -662,6 +668,9 @@ def remember(value: bytes, now: float) -> None:
         elif got[0] == 'delete':
             STORE.pop(got[1], None)
             STATUS['deleted'] += 1
+        elif got[0] == 'clear':
+            STORE.pop(got[1], None)
+            STATUS['clearedNoUnits'] += 1
         else:
             STORE.pop(got[1], None)            # re-inserted at the end: newest last, oldest trimmed first
             STORE[got[1]] = got[2]

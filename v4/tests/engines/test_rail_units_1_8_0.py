@@ -286,9 +286,17 @@ class Units(unittest.TestCase):
         c.SAMPLE_DIR = Path(self.tmp.name) / 'samples'
         for _ in range(7):
             c.remember(b'not xml', self.now)
-        c.remember(message(self.day, self.now).split(b'<Allocation>')[0] + b'</PassengerTrainConsistMessage>', self.now)
         names = sorted(x.name for x in c.SAMPLE_DIR.iterdir())
-        self.assertEqual(names, ['no-allocations-1.xml'] + [f'not-xml-{n}.xml' for n in range(1, 6)])
+        self.assertEqual(names, [f'not-xml-{n}.xml' for n in range(1, 6)])
+
+    def test_message_with_no_units_clears_the_train(self):
+        # 1.8.2: like the live type-9002 message for 2R72 on 9 Dec 2026 - the train named, no Allocation at all
+        c = self.consist()
+        c.remember(message(self.day, self.now), self.now)
+        bare = message(self.day, self.now).split(b'<Allocation>')[0] + b'</PassengerTrainConsistMessage>'
+        c.remember(bare, self.now)
+        self.assertEqual(c.rows_for('C12345', self.day, self.now), [])
+        self.assertEqual((c.STATUS['clearedNoUnits'], c.STATUS['unreadable']), (1, 0))
 
     def test_old_days_are_tidied(self):
         c = self.consist()
