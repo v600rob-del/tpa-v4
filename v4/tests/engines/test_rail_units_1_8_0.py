@@ -409,6 +409,8 @@ class Units(unittest.TestCase):
         self.assertIn(f'C12345|{self.day}', c.STORE)
         self.assertTrue(c.STATUS['connected'])
         self.assertEqual(c.OFFSETS[0], 2)
+        self.assertEqual(c.STATUS['feedHolds'], {'0': 0})          # 1.9.2: reported (the pretend feed says 0 for both ends)
+        self.assertIn(self.day, c.status()['trainsByDay'])
         return c, fake
 
     def test_reads_the_feed_newest_versions(self):

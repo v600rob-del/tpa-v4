@@ -34,7 +34,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 from pathlib import Path
 
-VERSION = '1.9.1'   # 1.9.1 (9 Dec 2026, real 1J41 message): units combined by time, splits/joins, no ZZ/design codes; 1.9.0 (Rob 9 Dec 2026, Group A): unit numbers, allocated class, find a unit, carriage strip, history; 1.8.2 (9 Dec 2026): a message listing no units clears that train (type 9002); 1.8.1 (9 Dec 2026, first live run: 115 of 1133 unreadable): say WHY, keep a few examples
+VERSION = '1.9.2'   # 1.9.2 (Rob 20:26): start points asked of each part's own server; how much the feed holds; 1.9.1 (9 Dec 2026, real 1J41 message): units combined by time, splits/joins, no ZZ/design codes; 1.9.0 (Rob 9 Dec 2026, Group A): unit numbers, allocated class, find a unit, carriage strip, history; 1.8.2 (9 Dec 2026): a message listing no units clears that train (type 9002); 1.8.1 (9 Dec 2026, first live run: 115 of 1133 unreadable): say WHY, keep a few examples
 BROKER = (os.environ.get('TPA_RAIL_CONSIST_BROKER') or 'pkc-z3p1v0.europe-west2.gcp.confluent.cloud:9092').strip()
 TOPIC = (os.environ.get('TPA_RAIL_CONSIST_TOPIC') or 'prod-1033-Passenger-Train-Allocation-and-Consist-1_0').strip()
 USER = (os.environ.get('TPA_RDM_CONSIST_USER') or '').strip()
@@ -62,7 +62,7 @@ STORE = {}          # 'UID|YYYY-MM-DD' -> compact JSON text (decoded only when s
 OFFSETS = {}        # partition -> next offset to read
 STATUS = {'connected': False, 'lastError': '' if CONFIGURED else 'not-set-up', 'messages': 0, 'trainsUpdated': 0,
           'deleted': 0, 'otherMessages': 0, 'unreadable': 0, 'skippedCompression': '', 'lastMessageAt': 0.0,
-          'partitions': 0, 'kb': 0, 'savedAt': 0.0, 'restored': 0, 'loginRefusals': 0, 'unreadableWhy': {},
+          'partitions': 0, 'kb': 0, 'savedAt': 0.0, 'restored': 0, 'loginRefusals': 0, 'unreadableWhy': {}, 'feedHolds': {}, 'feedHoldsAt': 0.0,
           'clearedNoUnits': 0}
 
 
@@ -954,6 +954,14 @@ def restore(path: Path) -> int:
     return len(STORE)
 
 
+def group(parts: dict) -> dict:
+    """partition -> its server  =>  server -> [partitions]"""
+    out = {}
+    for p, where in parts.items():
+        out.setdefault(where, []).append(p)
+    return out
+
+
 def session(path: Path, today) -> None:
     host, port = BROKER.rsplit(':', 1)
     boot = Broker(host, int(port))
@@ -962,26 +970,44 @@ def session(path: Path, today) -> None:
         parts = boot.metadata(TOPIC)
         if not parts:
             raise KafkaError('no-partitions')
+        def link_for(where):
+            if where not in links:
+                links[where] = boot if where == (host, int(port)) else Broker(where[0], where[1], boot.v)
+            return links[where]
+
+        def look_at_history():
+            """1.9.2 (Rob 20:26, "why are we missing so many trains tonight?"): how much the Marketplace still holds -
+            asked of each part's own server (1.8.0-1.9.1 asked the first server for every part, which is the wrong
+            place for a part another server looks after)."""
+            hist = {}
+            for where, plist in group(parts).items():
+                link = link_for(where)
+                oldest, newest = link.offsets(TOPIC, plist, -2), link.offsets(TOPIC, plist, -1)
+                for p in plist:
+                    if p in oldest and p in newest:
+                        hist[str(p)] = newest[p] - oldest[p]
+            with LOCK:
+                STATUS['feedHolds'] = hist
+                STATUS['feedHoldsAt'] = time.time()
         with LOCK:
             missing = [p for p in parts if p not in OFFSETS]
         if missing:
-            since = boot.offsets(TOPIC, missing, int((time.time() - FIRST_START_LOOKBACK) * 1000))
-            newest = boot.offsets(TOPIC, missing, -1)
-            with LOCK:
-                for p in missing:
-                    OFFSETS[p] = since.get(p, -1) if since.get(p, -1) >= 0 else newest.get(p, 0)
+            for where, plist in group({p: parts[p] for p in missing}).items():
+                link = link_for(where)                     # 1.9.2: the part's own server
+                since = link.offsets(TOPIC, plist, int((time.time() - FIRST_START_LOOKBACK) * 1000))
+                oldest = link.offsets(TOPIC, plist, -2)
+                with LOCK:
+                    for p in plist:
+                        OFFSETS[p] = since[p] if since.get(p, -1) >= 0 else oldest.get(p, 0)
+        look_at_history()
         with LOCK:
             STATUS.update(connected=True, lastError='', partitions=len(parts))
         print(f'Train units: reading {len(parts)} part(s) of the allocation feed', flush=True)
         refreshed, tidied = time.time(), ''
         while True:
-            by_leader = {}
-            for p, where in parts.items():
-                by_leader.setdefault(where, []).append(p)
+            by_leader = group(parts)
             for where, plist in by_leader.items():
-                link = links.get(where)
-                if link is None:
-                    link = links[where] = Broker(where[0], where[1], boot.v) if where != (host, int(port)) else boot
+                link = link_for(where)
                 with LOCK:
                     want = {p: OFFSETS.get(p, 0) for p in plist}
                 got = link.fetch(TOPIC, want, wait_ms=5000 if len(by_leader) == 1 else 1000)
@@ -1014,6 +1040,7 @@ def session(path: Path, today) -> None:
             if time.time() - refreshed > 600:
                 parts = boot.metadata(TOPIC) or parts
                 refreshed = time.time()
+                look_at_history()
     finally:
         for link in set(links.values()) | {boot}:
             link.close()
@@ -1053,6 +1080,11 @@ def loop(data_dir: Path, today) -> None:
 def status() -> dict:
     with LOCK:
         out = {'version': VERSION, 'configured': CONFIGURED, 'trainsKnown': len(STORE), **STATUS}
+        days = {}
+        for k in STORE:                          # 1.9.2: trains known for each day
+            days[k[-10:]] = days.get(k[-10:], 0) + 1
+        out['trainsByDay'] = dict(sorted(days.items()))
+        out['feedHoldsAt'] = time.strftime('%H:%M:%SZ', time.gmtime(out['feedHoldsAt'])) if out.get('feedHoldsAt') else None
     out['lastMessageAt'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(out['lastMessageAt'])) \
         if out['lastMessageAt'] else None
     out['savedAt'] = round(out['savedAt'])

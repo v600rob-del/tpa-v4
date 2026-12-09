@@ -53,7 +53,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-ENGINE_VERSION = '1.9.1'   # 1.9.1: carriages combined by time, where it splits/joins; 1.9.0 (Rob 9 Dec 2026, Group A preview): units, allocated class, find a unit, carriage strip; 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
+ENGINE_VERSION = '1.9.2'   # 1.9.2: carriages feed diagnostics + start points from the right server; 1.9.1: carriages combined by time, where it splits/joins; 1.9.0 (Rob 9 Dec 2026, Group A preview): units, allocated class, find a unit, carriage strip; 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
 COMPONENT = 'rail'
 CONTRACT = '1.0'
 ATTRIBUTION = ('Trains: contains information of Network Rail Infrastructure Limited (Data Feeds Licence) · platforms © OpenStreetMap contributors · '
@@ -2512,6 +2512,11 @@ def units_status() -> dict:
         row[1] += 1
         row[0] += 1 if CONSIST.known(train_uid(t), t.get('day') or today) else 0
     out['trainsOnMapWithCarriages'] = sum(v[0] for v in by.values())
+    # 1.9.2: of today's trains the feed told us about, how many are in TPA's own timetable for today (if the matching
+    # were wrong, this would be near 0)
+    booked = BOOKED.get(today) or {}
+    mine = [k for k in list(CONSIST.STORE) if k.endswith('|' + today)]
+    out['todayKnownInTimetable'] = f"{sum(1 for k in mine if k[:6] in booked)} of {len(mine)}"
     out['byOperator'] = {k: f'{v[0]} of {v[1]}' for k, v in sorted(by.items(), key=lambda kv: -kv[1][1])}
     return out
 
