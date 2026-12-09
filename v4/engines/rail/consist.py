@@ -34,7 +34,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 from pathlib import Path
 
-VERSION = '1.8.2'   # 1.8.2 (9 Dec 2026): a message listing no units clears that train (type 9002); 1.8.1 (9 Dec 2026, first live run: 115 of 1133 unreadable): say WHY, keep a few examples
+VERSION = '1.9.0'   # 1.9.0 (Rob 9 Dec 2026, Group A): unit numbers, allocated class, find a unit, carriage strip, history; 1.8.2 (9 Dec 2026): a message listing no units clears that train (type 9002); 1.8.1 (9 Dec 2026, first live run: 115 of 1133 unreadable): say WHY, keep a few examples
 BROKER = (os.environ.get('TPA_RAIL_CONSIST_BROKER') or 'pkc-z3p1v0.europe-west2.gcp.confluent.cloud:9092').strip()
 TOPIC = (os.environ.get('TPA_RAIL_CONSIST_TOPIC') or 'prod-1033-Passenger-Train-Allocation-and-Consist-1_0').strip()
 USER = (os.environ.get('TPA_RDM_CONSIST_USER') or '').strip()
@@ -80,6 +80,11 @@ class Bad(Exception):
 
 SAMPLE_DIR = None       # 1.8.1: set by loop(): <data>/train-units-samples, up to 5 examples per reason
 SAMPLES_PER_REASON = 5
+UNITS = {}              # 1.9.0: unit number -> 'UID|YYYY-MM-DD' of the train it was last allocated to ("find a unit")
+BRIEF = {}              # 1.9.0: 'UID|day' -> (stored text, brief) so the map's 10-second rounds don't re-read every train
+HISTORY_DIR = None      # 1.9.0: set by loop(): <data>/train-units-history, one small file per day, kept HISTORY_DAYS
+HISTORY_AT = [0.0]
+HISTORY_DAYS = 21       # (for the short-formed warning and rail Spotlight: what is usual needs a week or two of days)
 
 
 # ------------------------------------------------------------------ small Kafka reader (standard library only)
@@ -637,11 +642,11 @@ def parse(value: bytes):
                     faults[vid[:12]] = [len(found), next((f for f in found if f), '')[:70]]
             if _text(a, 'Reversed').upper() == 'Y':
                 cars.reverse()
-            leg['s'].append([_int(_text(a, 'ResourceGroupPosition')), fleet[:8], cars])
+            leg['s'].append([_int(_text(a, 'ResourceGroupPosition')), fleet[:8], cars, _text(g, 'ResourceGroupId')[:10]])
     out = []
     for (start_at, end_at), leg in sorted(legs.items()):
         leg['s'].sort(key=lambda s: s[0])
-        out.append([start_at, end_at, leg['d'][:8], [s[1:] for s in leg['s']]])
+        out.append([start_at, end_at, leg['d'][:8], [s[1:] for s in leg['s']]])     # each set: [fleet, cars, unit]
     if not out:
         raise Bad('no-allocations' if not allocations else 'no-vehicles')
     return ('set', key, json.dumps({'h': headcode, 'legs': out, 'f': faults}, separators=(',', ':')))
@@ -657,6 +662,12 @@ def remember(value: bytes, now: float) -> None:
         got, why = None, 'error-' + type(exc).__name__
     if why:
         keep_sample(why, value)
+    elif isinstance(got, tuple) and got[0] == 'set':     # 1.9.0: a few complete examples, for "where it splits"
+        info = json.loads(got[2])
+        if len(info['legs']) > 1:
+            keep_sample('several-legs', value)
+        if any(len(lg[3]) > 1 for lg in info['legs']):
+            keep_sample('joined-sets', value)
     with LOCK:
         STATUS['messages'] += 1
         STATUS['lastMessageAt'] = now
@@ -675,6 +686,7 @@ def remember(value: bytes, now: float) -> None:
             STORE.pop(got[1], None)            # re-inserted at the end: newest last, oldest trimmed first
             STORE[got[1]] = got[2]
             STATUS['trainsUpdated'] += 1
+            _index_units(got[1], got[2])
             if len(STORE) > MAX_TRAINS:
                 for k in list(STORE)[:len(STORE) - MAX_TRAINS]:
                     STORE.pop(k, None)
@@ -693,6 +705,103 @@ def keep_sample(why: str, value: bytes) -> None:
         pass
 
 
+def _index_units(key: str, text: str) -> None:
+    """1.9.0: remember which train each unit is on (called with LOCK held)."""
+    try:
+        for lg in json.loads(text).get('legs') or []:
+            for st in lg[3]:
+                if len(st) > 2 and st[2]:
+                    UNITS[st[2].replace(' ', '').upper()] = key
+    except (ValueError, TypeError, IndexError):
+        pass
+
+
+def find_unit(unit: str):
+    """1.9.0: 'UID|day' of the train a unit is allocated to (its newest allocation), or None."""
+    unit = re.sub(r'[^0-9A-Za-z]', '', unit or '').upper()
+    with LOCK:
+        key = UNITS.get(unit)
+        text = STORE.get(key) if key else None
+    if not text:
+        return None
+    for lg in json.loads(text).get('legs') or []:
+        if any(len(st) > 2 and st[2].replace(' ', '').upper() == unit for st in lg[3]):
+            return key
+    return None
+
+
+def _leg_now(legs: list, now: float):
+    leg = next((lg for lg in legs if lg[0] <= now <= lg[1]), None)
+    if leg is None:
+        before = [lg for lg in legs if lg[0] <= now]
+        leg = before[-1] if before else legs[0]
+    return leg
+
+
+def brief(uid: str, day: str, now: float):
+    """1.9.0: for the map and the box - {'cars', 'classes', 'units'} for the leg it is on now, or None."""
+    if not uid:
+        return None
+    key = f'{uid}|{day}'
+    text = STORE.get(key)
+    if not text:
+        return None
+    hit = BRIEF.get(key)
+    if hit and hit[0] is text and hit[2] <= now <= hit[3]:
+        return hit[1]
+    legs = json.loads(text).get('legs') or []
+    if not legs:
+        return None
+    leg = _leg_now(legs, now)
+    cars = [c for st in leg[3] for c in st[1]]
+    seated = [c for c in cars if c[2] > 0]
+    out = {'cars': len(seated) if seated else len([c for c in cars if not c[5]]),
+           'classes': list(dict.fromkeys(st[0].split('/')[0][:3] for st in leg[3] if st[0])),
+           'units': [st[2] for st in leg[3] if len(st) > 2 and st[2]]}
+    if len(BRIEF) > 20000:
+        BRIEF.clear()
+    # valid until the leg changes (or the next one starts)
+    starts = [lg[0] for lg in legs if lg[0] > now]
+    BRIEF[key] = (text, out, leg[0] if leg[0] <= now else 0, min(starts + [leg[1] if leg[1] >= now else float('inf')]))
+    return out
+
+
+def save_history(today: str) -> None:
+    """1.9.0: one small file per day - train -> [headcode, carriages, classes, units] - for the short-formed warning and
+    rail Spotlight, which need to know what is usual. Rewritten for yesterday/today/tomorrow; older days are left as they
+    were last written, and removed after HISTORY_DAYS."""
+    if HISTORY_DIR is None:
+        return
+    with LOCK:
+        items = list(STORE.items())
+    days = {}
+    for key, text in items:
+        try:
+            info = json.loads(text)
+            legs = info.get('legs') or []
+            if not legs:
+                continue
+            sets = max((lg[3] for lg in legs), key=lambda ss: sum(len(st[1]) for st in ss))   # its longest formation
+            cars = [c for st in sets for c in st[1]]
+            seated = [c for c in cars if c[2] > 0]
+            days.setdefault(key[-10:], {})[key[:6]] = [info.get('h', ''), len(seated) if seated else len(cars),
+                                                     [st[0] for st in sets], [st[2] for st in sets if len(st) > 2]]
+        except (ValueError, TypeError, IndexError, KeyError):
+            continue
+    try:
+        HISTORY_DIR.mkdir(parents=True, exist_ok=True)
+        for day, trains in days.items():
+            tmp = HISTORY_DIR / f'{day}.tmp'
+            tmp.write_text(json.dumps(trains, separators=(',', ':')), encoding='utf-8')
+            tmp.replace(HISTORY_DIR / f'{day}.json')
+        cutoff = (datetime.strptime(today, '%Y-%m-%d') - timedelta(days=HISTORY_DAYS)).strftime('%Y-%m-%d')
+        for f in HISTORY_DIR.glob('*.json'):
+            if f.stem < cutoff:
+                f.unlink()
+    except OSError:
+        pass
+
+
 def tidy(today: str) -> None:
     """Keep only yesterday's, today's and tomorrow's trains."""
     d = datetime.strptime(today, '%Y-%m-%d')
@@ -700,6 +809,8 @@ def tidy(today: str) -> None:
     with LOCK:
         for k in [k for k in STORE if k[-10:] not in keep]:
             STORE.pop(k, None)
+        for u in [u for u, k in UNITS.items() if k not in STORE]:
+            UNITS.pop(u, None)
 
 
 def known(uid: str, day: str) -> bool:
@@ -718,10 +829,7 @@ def rows_for(uid: str, day: str, now: float) -> list:
     legs = info.get('legs') or []
     if not legs:
         return []
-    leg = next((lg for lg in legs if lg[0] <= now <= lg[1]), None)       # the leg it is on now
-    if leg is None:
-        before = [lg for lg in legs if lg[0] <= now]
-        leg = before[-1] if before else legs[0]
+    leg = _leg_now(legs, now)                                             # the leg it is on now
     sets = leg[3]
     cars = [c for s in sets for c in s[1]]
     if not cars:
@@ -737,6 +845,7 @@ def rows_for(uid: str, day: str, now: float) -> list:
     add('Seats', sum(c[2] for c in cars) or '')
     speeds = [c[3] for c in cars if c[3] > 0]
     add('Top speed', f'{min(speeds)} mph' if speeds else '')
+    add('Units', ' + '.join(s[2] for s in sets if len(s) > 2 and s[2]), True)      # 1.9.0 (Rob: unit numbers)
     for n, s in enumerate(sets, 1):
         line = ' · '.join(f'{c[0]} {c[1]}'.strip() for c in s[1] if c[0] or c[1])
         label = f'Set {n} carriages' if len(sets) > 1 else 'Carriages in order'
@@ -780,6 +889,8 @@ def restore(path: Path) -> int:
         OFFSETS.update({int(k): int(v) for k, v in (data.get('offsets') or {}).items()})
         STORE.update({k: v for k, v in (data.get('trains') or {}).items() if isinstance(v, str)})
         STATUS['restored'] = len(STORE)
+        for k, v in STORE.items():
+            _index_units(k, v)
     return len(STORE)
 
 
@@ -833,8 +944,12 @@ def session(path: Path, today) -> None:
                         OFFSETS[p] = max(OFFSETS.get(p, 0), nxt)
             day = today()
             if day != tidied:
+                save_history(day)          # 1.9.0: before tidying, so yesterday's last picture is kept
                 tidy(day)
                 tidied = day
+            if time.time() - HISTORY_AT[0] >= 600:      # every 10 minutes is plenty for a day-by-day record
+                HISTORY_AT[0] = time.time()
+                save_history(day)
             save(path)
             if time.time() - refreshed > 600:
                 parts = boot.metadata(TOPIC) or parts
@@ -848,9 +963,10 @@ def session(path: Path, today) -> None:
 
 def loop(data_dir: Path, today) -> None:
     """Runs for ever in its own thread (only started when the login is set up)."""
-    global SAMPLE_DIR
+    global SAMPLE_DIR, HISTORY_DIR
     path = data_dir / 'train-units.json'
     SAMPLE_DIR = data_dir / 'train-units-samples'
+    HISTORY_DIR = data_dir / 'train-units-history'
     restore(path)
     tidy(today())
     wait = 30

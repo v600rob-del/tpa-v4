@@ -53,7 +53,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-ENGINE_VERSION = '1.8.2'   # 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
+ENGINE_VERSION = '1.9.0'   # 1.9.0 (Rob 9 Dec 2026, Group A preview): units, allocated class, find a unit, carriage strip; 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
 COMPONENT = 'rail'
 CONTRACT = '1.0'
 ATTRIBUTION = ('Trains: contains information of Network Rail Infrastructure Limited (Data Feeds Licence) · platforms © OpenStreetMap contributors · '
@@ -1870,7 +1870,14 @@ def details(entity_id: str, units: bool = False) -> dict:
         with LOCK:
             uid = train_uid(t)
         try:
-            rows.extend(CONSIST.rows_for(uid, t.get('day') or uk_today(), time.time()))
+            day = t.get('day') or uk_today()
+            b = CONSIST.brief(uid, day, time.time())
+            booked = set(re.findall(r'\b(\d{3})\b', next((r['value'] for r in rows if r['label'] == 'Train type'), '')))
+            if b and b['classes'] and not set(b['classes']) <= booked:
+                # 1.9.0 (Rob: "actual class in the box"): the train company has put a different class on it
+                at = next((i for i, r in enumerate(rows) if r['label'] == 'Train type'), len(rows) - 1)
+                rows.insert(at + 1, {'label': 'Allocated', 'value': ('Class ' + ' + '.join(b['classes']))[:120]})
+            rows.extend(CONSIST.rows_for(uid, day, time.time()))
         except Exception:
             pass
     if t.get('platform') and t.get('platformAt'):
@@ -1941,6 +1948,13 @@ def train_entity(tid: str, t: dict, now: float):
               'variant': kind_of(t)[0] or None,      # 0.5.0: which of TPA's train drawings to show
               'position': dict(zip(('lon', 'lat'), drawn[0]), headingDeg=None),
               'quality': train_quality(t, now), 'observedAt': iso(t['when'])}
+    if CONSIST is not None:              # 1.9.0: how many carriages (HQ draws the strip only on ?units=1 for now)
+        try:
+            b = CONSIST.brief(train_uid(t), t.get('day') or uk_today(), now)
+            if b and b['cars']:
+                entity['cars'] = min(30, b['cars'])
+        except Exception:
+            pass
     if leg and now >= leg['start']:
         key = (round(leg['from'][0], 5), round(leg['from'][1], 5), round(leg['to'][0], 5), round(leg['to'][1], 5))
         path = ask_route(key)
@@ -2438,6 +2452,8 @@ class Handler(BaseHTTPRequestHandler):
                                                         'drawnOnPlatformLastView': STATE['drawnOnPlatform']}})
         if split.path == '/snapshot':
             return self.reply(200, snapshot(parse_bbox(split.query)))
+        if split.path == '/search':          # 1.9.0: "find a unit" (HQ asks only on ?units=1 for now)
+            return self.reply(200, unit_search((parse_qs(split.query).get('q') or [''])[0][:60]))
         if split.path == '/details':
             q = parse_qs(split.query)
             return self.reply(200, details((q.get('id') or [''])[0][:140], (q.get('units') or [''])[0] == '1'))
@@ -2448,6 +2464,30 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         pass
+
+
+def unit_search(q: str) -> dict:
+    """1.9.0: a unit number -> the live train it is working, with where it is drawn now."""
+    out = {'component': COMPONENT, 'results': []}
+    unit = re.sub(r'[^0-9A-Za-z]', '', q).upper()
+    if CONSIST is None or not re.fullmatch(r'[0-9A-Z]{3,10}', unit) or not any(ch.isdigit() for ch in unit):
+        return out
+    key = CONSIST.find_unit(unit)
+    if not key:
+        return out
+    uid, day = key.split('|')
+    now = time.time()
+    with LOCK:
+        found = [(tid, t) for tid, t in STATE['trains'].items()
+                 if not t.get('terminated') and (t.get('day') or uk_today()) == day and train_uid(t) == uid]
+    for tid, t in found[:1]:
+        entity, _ = train_entity(tid, t, now)
+        pos = entity.get('position') or {}
+        if pos.get('lat') is None:
+            continue
+        out['results'].append({'id': entity['id'], 'label': f"{unit} on {t.get('headcode') or 'train'}"[:80],
+                               'badge': 'Unit', 'lat': pos['lat'], 'lon': pos['lon']})
+    return out
 
 
 def units_status() -> dict:

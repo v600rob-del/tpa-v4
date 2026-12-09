@@ -572,6 +572,7 @@ const ROAD_ART={
   closed:'<circle cx="16" cy="16" r="14" fill="#c8102e"/><circle cx="16" cy="16" r="9.4" fill="#fff"/>'};
 // 4.130.0: a traffic camera's pin - a blue road sign with a white camera (looking the way it faces is in its box)
 const CAM_ART='<rect x="1.5" y="1.5" width="29" height="29" rx="5" fill="#1d5fb4" stroke="#fff" stroke-width="1.6"/><path d="M7 10.4h12.4l4 2.4v3.4l-4 2.4H7a1 1 0 0 1-1-1v-6.2a1 1 0 0 1 1-1ZM10.4 18.8h2.4v3h5.6v2.4h-8z" fill="#fff"/><circle cx="9.4" cy="13.4" r="1.2" fill="#1d5fb4"/>';
+function carsOf(e){return Number.isInteger(e.cars)&&e.cars>0&&e.cars<=30?e.cars:0;}   // 4.132.0
 function buildArtwork(e){
   const icon=document.createElement('span');icon.className='review-art';icon.setAttribute('aria-hidden','true');
   if(e.component==='cameras'){icon.classList.add('road-sign','cam-sign');if(e.variant==='jamcam-off')icon.classList.add('cam-off');icon.innerHTML='<svg viewBox="0 0 32 32" focusable="false">'+CAM_ART+'</svg>';return icon;}
@@ -597,6 +598,10 @@ function buildArtwork(e){
       img.decoding='async';img.draggable=false;img.addEventListener('error',()=>img.replaceWith(svg),{once:true});icon.append(img);}
     else icon.append(svg);
   }else{icon.textContent='≋';}
+  // 4.132.0 (Rob 9 Dec 2026, preview ?units=1 only): a strip of carriage blocks under a train, longer for longer trains
+  // (the train's own picture is front-on, so the strip shows the length); trains the feed hasn't covered have none
+  if(UNITS_ON&&e.component==='rail'&&carsOf(e)){const strip=document.createElement('span');strip.className='cars-strip';
+    strip.style.width=(Math.min(12,carsOf(e))*4-1)+'px';strip.title=carsOf(e)+' carriages';icon.append(strip);}
   if(e.component==='rail'||e.component==='bus'||e.component==='stations'||(e.component==='stops'&&e.badge)){   // 4.53.0: a stop shows its letter, if it has one
     const badge=document.createElement('span');badge.className='review-route';
     // Only an alphanumeric suffix is used. Sample route/headcode is not a transport algorithm.
@@ -1490,7 +1495,7 @@ function markers(){
     const cls=`vehicle-pin review-pin ${e.component} ${e.quality}${e.component==='air'&&isMilitary(e)?' k-military':''}${e.component==='air'&&isService(e)?' k-'+e.variant.split('-')[0]:''}${isGround(e)?' k-ground':''}${SPOT_ON&&e.component==='air'&&e.spot?' spot spot-'+e.spot:''}${active?' selected-pin':''}${pos.est?' est-pos':''}${searching?' searching':''}${glide?' glide':''}${faceLeft?' face-left':''}`;
     // 4.1.11 (owner 31 Oct 22:08: icons "look weirdish, like they are re rendered. They need to stay
     // the same"): an icon is built once and kept; only an aircraft's existing icon turns to its heading.
-    const art=e.component+'|'+(e.badge||'')+'|'+(e.variant||'')+'|'+e.id+(e.component==='air'?'|'+(planeShape(e)||''):'');   // 4.84.0
+    const art=e.component+'|'+(e.badge||'')+'|'+(e.variant||'')+'|'+e.id+(e.component==='air'?'|'+(planeShape(e)||''):'')+(UNITS_ON&&e.component==='rail'?'|'+carsOf(e):'');   // 4.84.0; 4.132.0 carriages
     let pin=pins.get(k);
     if(!pin){const b=document.createElement('button');b.type='button';pin={b,art:''};pins.set(k,pin);markerLayer.append(b);}
     const b=pin.b;pin.e=e;pin.lat=pos.lat;pin.lon=pos.lon;pin.active=active;
@@ -3004,7 +3009,7 @@ function stationSearch(q){clearTimeout(stationTimer);const ask=++stationAsk;
   if(q.length<2)return;
   stationTimer=setTimeout(async()=>{
     const out=$('target-list');let found=false;
-    for(const [comp,word] of [['busstations','Bus station'],['stations','Station']]){
+    for(const [comp,word] of [['busstations','Bus station'],['stations','Station'],...(UNITS_ON?[['rail','Train']]:[])]){   // 4.132.0: find a unit
     if(!state.live[comp]||state.parked[comp]||!state.visible[comp])continue;
     try{let d=null;
       for(const v of searchVariants(q)){const r=await fetch('/api/v4/components/'+comp+'/search?q='+encodeURIComponent(v.slice(0,60)));if(!r.ok)break;
@@ -3017,7 +3022,9 @@ function stationSearch(q){clearTimeout(stationTimer);const ask=++stationAsk;
         const b=document.createElement('button');b.type='button';b.className='search-result station-result '+comp;
         const name=document.createElement('strong');name.textContent=x.label.slice(0,80);
         const type=document.createElement('small');type.textContent=word+(typeof x.badge==='string'?' · '+x.badge:'');b.append(name,type);
-        b.onclick=()=>{const e={component:comp,id:x.id,label:x.label.slice(0,80),badge:typeof x.badge==='string'?x.badge:null,variant:comp==='stations'?'station':'bus',
+        b.onclick=()=>{const live=comp==='rail'?listEntities().find(v=>v.id===x.id):null;   // 4.132.0: the unit's live train
+          if(live){gotoPlace(x.lon,x.lat,13,x.label);$('search').value=x.label;selectEntity(live);closeResults();return;}
+          const e={component:comp,id:x.id,label:x.label.slice(0,80),badge:typeof x.badge==='string'?x.badge:null,variant:comp==='stations'?'station':'bus',
             quality:'observed',observedAt:new Date(serverNow()).toISOString(),position:{lon:x.lon,lat:x.lat,headingDeg:null}};
           gotoPlace(x.lon,x.lat,15,x.label);$('search').value=x.label;selectEntity(e);closeResults();};
         out.insertBefore(b,first);}

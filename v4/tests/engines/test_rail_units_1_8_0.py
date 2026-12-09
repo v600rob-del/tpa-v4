@@ -6,6 +6,7 @@ They prove the reader and the box lines do what we mean; the first real connecti
 arrives, is the proof that the Marketplace agrees."""
 import gzip
 import importlib.util
+import json
 import os
 import socket
 import struct
@@ -245,6 +246,26 @@ class Units(unittest.TestCase):
         self.assertIn("allocation", more['Formation from'])
         self.assertNotIn('Unit', ' '.join(main))                                   # unit numbers not ticked
 
+    def test_units_brief_find_and_history(self):
+        # 1.9.0 (Rob 9 Dec 2026, Group A)
+        c = self.consist()
+        c.HISTORY_DIR = Path(self.tmp.name) / 'history'
+        c.SAMPLE_DIR = Path(self.tmp.name) / 'samples'
+        c.remember(message(self.day, self.now), self.now)
+        more = {r['label']: r['value'] for r in c.rows_for('C12345', self.day, self.now) if r.get('more')}
+        self.assertEqual(more['Units'], '156406 + 150234')
+        self.assertEqual(c.brief('C12345', self.day, self.now), {'cars': 3, 'classes': ['156', '150'], 'units': ['156406', '150234']})
+        self.assertEqual(c.brief('C12345', self.day, self.now + 3600)['cars'], 2)             # the 150 came off
+        self.assertEqual(c.find_unit('150 234'), f'C12345|{self.day}')
+        self.assertIsNone(c.find_unit('999999'))
+        c.save_history(self.day)
+        saved = json.loads((c.HISTORY_DIR / f'{self.day}.json').read_text())
+        self.assertEqual(saved, {'C12345': ['1D23', 3, ['156', '150/2'], ['156406', '150234']]})
+        self.assertEqual(sorted(x.name for x in c.SAMPLE_DIR.iterdir()), ['joined-sets-1.xml', 'several-legs-1.xml'])
+        c.remember(message(self.day, self.now, status='3'), self.now)
+        c.tidy(self.day)
+        self.assertIsNone(c.find_unit('150234'))
+
     def test_next_leg_and_unknown_trains(self):
         c = self.consist()
         c.remember(message(self.day, self.now), self.now)
@@ -370,13 +391,22 @@ class Units(unittest.TestCase):
         self.assertFalse(rail.CONSIST.CONFIGURED)
         rail.CONSIST.remember(message(self.day, self.now), self.now)
         rail.STATE['trains']['T1'] = {'headcode': '1D23', 'uid': 'C12345', 'day': self.day, 'toc': '', 'event': 'DEPARTURE',
-                                      'station': 'Leeds', 'when': self.now - 60, 'variation': 'ON TIME', 'minutes': 0,
+                                      'station': 'Leeds', 'when': self.now - 60, 'variation': 'ON TIME', 'minutes': 0, 'lon': -1.5476, 'lat': 53.7954,
                                       'terminated': False}
         plain = [r['label'] for r in rail.details('rail:T1')['rows']]
         asked = [r['label'] for r in rail.details('rail:T1', True)['rows']]
         self.assertNotIn('Carriages', plain)
         self.assertIn('Carriages', asked)
-        self.assertEqual([x for x in asked if x not in ('Carriages', 'Seats', 'Top speed') and not x.startswith(('Set ', 'Livery', 'Diagram', 'Recorded', 'Formation'))], plain)
+        self.assertEqual([x for x in asked if x not in ('Carriages', 'Seats', 'Top speed', 'Units', 'Allocated') and not x.startswith(('Set ', 'Livery', 'Diagram', 'Recorded', 'Formation'))], plain)
+        # 1.9.0: no timetable type known here, so the allocated classes are worth saying (just under where the type goes)
+        self.assertIn({'label': 'Allocated', 'value': 'Class 156 + 150'}, rail.details('rail:T1', True)['rows'])
+        # 1.9.0: the map gets the carriage count, and a unit number finds the train
+        entity, _ = rail.train_entity('T1', rail.STATE['trains']['T1'], self.now)
+        self.assertEqual(entity['cars'], 3)
+        found = rail.unit_search('150 234')['results']
+        self.assertEqual([(r['id'], r['label'], r['badge']) for r in found], [('rail:T1', '150234 on 1D23', 'Unit')])
+        self.assertEqual(rail.unit_search('999999')['results'], [])
+        self.assertEqual(rail.unit_search('Leeds')['results'], [])
         with rail.LOCK:
             st = rail.units_status()
         self.assertEqual(st['trainsOnMapWithCarriages'], 1)
