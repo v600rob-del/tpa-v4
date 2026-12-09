@@ -1,0 +1,15 @@
+#!/bin/bash
+# sudo bash .../v4/server/tpa-carriages-check   (rail 1.8.1, Rob 9 Dec 2026) - read-only: changes nothing.
+# How the train carriages feed is doing, and which kinds of message it could not use (with example files).
+echo "================ COPY FROM HERE ================"
+curl -s --max-time 5 http://127.0.0.1:8784/status | python3 -c 'import json,sys
+u = json.load(sys.stdin).get("units", {})
+for k in ("version", "configured", "connected", "lastError", "partitions", "messages", "trainsKnown",
+          "trainsOnMapWithCarriages", "trainsUpdated", "deleted", "otherMessages", "unreadable", "unreadableWhy",
+          "skippedCompression", "loginRefusals", "restored"):
+    print(f"{k}: {u.get(k)}")' 2>/dev/null || echo "trains engine did not answer (it may still be starting: wait a minute and try again)"
+d=/var/lib/tpa/rail/train-units-samples
+if [[ -d $d ]]; then
+    echo "example files:"; ls -1 "$d" | sed 's/^/  /'
+fi
+echo "================ COPY TO HERE =================="
