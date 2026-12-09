@@ -266,6 +266,57 @@ class Units(unittest.TestCase):
         c.tidy(self.day)
         self.assertIsNone(c.find_unit('150234'))
 
+    def test_real_1J41_split_at_bradford(self):
+        # 1.9.1: modelled on the live message of 9 Dec 2026 - 195008 Leeds-Bradford Interchange only, 195103 Leeds-
+        # Manchester Victoria; one unit per Allocation, each over its own stretch. Both are on it until Bradford.
+        def loc(tag, code):
+            return (f'<{tag}><CountryCodeISO>GB</CountryCodeISO><LocationPrimaryCode>1</LocationPrimaryCode>'
+                    f'<LocationSubsidiaryIdentification><LocationSubsidiaryCode n1:LocationSubsidiaryTypeCode="0">{code}'
+                    f'</LocationSubsidiaryCode></LocationSubsidiaryIdentification></{tag}>')
+
+        def alloc(pos, unit, first_car, until, to_code, start):
+            cars = ''.join(f'<Vehicle><VehicleId>{first_car + n}</VehicleId><TypeOfVehicle>C</TypeOfVehicle>'
+                           f'<ResourcePosition>{n + 1}</ResourcePosition><SpecificType>DV224{n}A</SpecificType>'
+                           f'<Length><Value>24026</Value><Measure>mm</Measure></Length><Livery>ZZ</Livery>'
+                           f'<NumberOfSeats>{45 + 18 * n}</NumberOfSeats><MaximumSpeed>100</MaximumSpeed></Vehicle>' for n in range(2))
+            return (f'<Allocation><TrainOriginDateTime>{self.day}T20:42:00</TrainOriginDateTime>' + loc('TrainOriginLocation', 'LEEDS')
+                    + f'<ResourceGroupPosition>{pos}</ResourceGroupPosition><DiagramNo>NH77{pos}</DiagramNo>'
+                    + loc('TrainDestLocation', 'MNCRVIC') + loc('AllocationOriginLocation', 'LEEDS')
+                    + f'<AllocationOriginDateTime>{uk(start)}</AllocationOriginDateTime>' + loc('AllocationDestinationLocation', to_code)
+                    + f'<AllocationDestinationDateTime>{uk(until)}</AllocationDestinationDateTime><Reversed>N</Reversed>'
+                    + f'<ResourceGroup><ResourceGroupId>{unit}</ResourceGroupId><FleetId>195/0</FleetId>{cars}</ResourceGroup></Allocation>')
+        start, bradford, manchester = self.now - 600, self.now + 600, self.now + 4800
+        xml = (f'<?xml version="1.0"?><PassengerTrainConsistMessage xmlns="http://www.era.europa.eu/schemes/TAFTSI/5.3" '
+               f'xmlns:n1="http://www.era.europa.eu/schemes/TAFTSI/5.3"><MessageStatus>1</MessageStatus>'
+               f'<TrainOperationalIdentification><TransportOperationalIdentifiers><ObjectType>PA</ObjectType>'
+               f'<Core>1J41G8927820</Core><StartDate>{self.day}</StartDate></TransportOperationalIdentifiers>'
+               f'</TrainOperationalIdentification>'
+               + alloc(2, '195008', 101008, bradford, 'BRADIN', start) + alloc(1, '195103', 101103, manchester, 'MNCRVIC', start)
+               + '</PassengerTrainConsistMessage>').encode()
+        c = self.consist()
+        c.remember(xml, self.now)
+        names = {'BRADIN': 'Bradford Interchange', 'MNCRVIC': 'Manchester Victoria', 'LEEDS': 'Leeds'}
+        rows = {r['label']: r['value'] for r in c.rows_for('G89278', self.day, self.now, names.get)}
+        self.assertEqual((rows['Carriages'], rows['Seats']), ('4', '216'))           # both units until Bradford
+        self.assertEqual(rows['Units'], '195103 + 195008')                          # in position order
+        self.assertEqual(rows['Splits'], f'At Bradford Interchange ({c._clock(bradford)}): 2 carriages (unit 195008) come off')
+        self.assertNotIn('Joins', rows)
+        self.assertNotIn('Livery code', rows)                                        # ZZ = not given
+        self.assertEqual(rows['Set 1 carriages'], '101103 · 101104')                 # design codes left out
+        after = {r['label']: r['value'] for r in c.rows_for('G89278', self.day, self.now + 1800, names.get)}
+        self.assertEqual(after['Carriages'], '2')
+        self.assertEqual(c.brief('G89278', self.day, self.now)['cars'], 4)
+        self.assertEqual(c.brief('G89278', self.day, self.now + 1800)['cars'], 2)    # the cached answer moves on at Bradford
+
+    def test_trains_saved_by_the_last_version_still_read(self):
+        c = self.consist()
+        old = json.dumps({'h': '1D23', 'legs': [[self.now - 60, self.now + 600, 'LS1',
+                          [['156', [['57406', 'DMS', 70, 75, 'AT', 0], ['52406', 'DMSL', 68, 75, 'AT', 0]], '156406']]]], 'f': {}})
+        c.STORE[f'C12345|{self.day}'] = old
+        c._index_units(f'C12345|{self.day}', old)
+        self.assertEqual(c.brief('C12345', self.day, self.now)['cars'], 2)
+        self.assertEqual(c.find_unit('156406'), f'C12345|{self.day}')
+
     def test_next_leg_and_unknown_trains(self):
         c = self.consist()
         c.remember(message(self.day, self.now), self.now)

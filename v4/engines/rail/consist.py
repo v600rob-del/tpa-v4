@@ -34,7 +34,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 from pathlib import Path
 
-VERSION = '1.9.0'   # 1.9.0 (Rob 9 Dec 2026, Group A): unit numbers, allocated class, find a unit, carriage strip, history; 1.8.2 (9 Dec 2026): a message listing no units clears that train (type 9002); 1.8.1 (9 Dec 2026, first live run: 115 of 1133 unreadable): say WHY, keep a few examples
+VERSION = '1.9.1'   # 1.9.1 (9 Dec 2026, real 1J41 message): units combined by time, splits/joins, no ZZ/design codes; 1.9.0 (Rob 9 Dec 2026, Group A): unit numbers, allocated class, find a unit, carriage strip, history; 1.8.2 (9 Dec 2026): a message listing no units clears that train (type 9002); 1.8.1 (9 Dec 2026, first live run: 115 of 1133 unreadable): say WHY, keep a few examples
 BROKER = (os.environ.get('TPA_RAIL_CONSIST_BROKER') or 'pkc-z3p1v0.europe-west2.gcp.confluent.cloud:9092').strip()
 TOPIC = (os.environ.get('TPA_RAIL_CONSIST_TOPIC') or 'prod-1033-Passenger-Train-Allocation-and-Consist-1_0').strip()
 USER = (os.environ.get('TPA_RDM_CONSIST_USER') or '').strip()
@@ -621,10 +621,12 @@ def parse(value: bytes):
         # message is the whole current picture for its train, so it now has nothing allocated: forget what we had,
         # so a box never shows units that have been taken off. (Worst case: no carriage line, never a wrong one.)
         return ('clear', key, None)
-    legs, faults = {}, {}
+    # 1.9.1 (first real multi-unit message, 1J41 Leeds-Manchester Victoria, 9 Dec 2026): each Allocation is ONE unit
+    # over its own stretch (195008 ran Leeds-Bradford Interchange only, the other unit all the way), so they are kept
+    # one by one and combined by time - never grouped as if each stretch were the whole train.
+    # Each kept as [start, end, diagram, position, fleet, carriages, unit, from place, to place] (places as TIPLOCs).
+    allocs, faults = [], {}
     for a in allocations:
-        window = (uk_time(_text(a, 'AllocationOriginDateTime')), uk_time(_text(a, 'AllocationDestinationDateTime')))
-        leg = legs.setdefault(window, {'d': _text(a, 'DiagramNo'), 's': []})
         for g in _kids(a, 'ResourceGroup')[:1]:
             fleet = _text(g, 'FleetId')
             cars = []
@@ -636,20 +638,33 @@ def parse(value: bytes):
                     unit = _text(ln, 'Measure').lower()
                     length = _int(_text(ln, 'Value')) / (1000.0 if unit == 'mm' else 1.0)
                 power = is_power_car(fleet, kind, specific, seats, length)
-                cars.append([vid[:12], (specific or kind)[:8], seats, speed, _text(veh, 'Livery')[:4], 1 if power else 0])
+                # 1.9.1: only everyday carriage codes (DMS, DMSL, TS...) - design codes like DV2240A mean nothing to people
+                plain = specific if re.fullmatch(r'[A-Z]{2,6}', specific or '') else ''
+                livery = _text(veh, 'Livery')[:4]
+                cars.append([vid[:12], plain, seats, speed, '' if livery.upper() == 'ZZ' else livery, 1 if power else 0])
                 found = [_text(d, 'DefectDescription') for d in _kids(veh, 'Defect')]
                 if found and vid:
                     faults[vid[:12]] = [len(found), next((f for f in found if f), '')[:70]]
             if _text(a, 'Reversed').upper() == 'Y':
                 cars.reverse()
-            leg['s'].append([_int(_text(a, 'ResourceGroupPosition')), fleet[:8], cars, _text(g, 'ResourceGroupId')[:10]])
-    out = []
-    for (start_at, end_at), leg in sorted(legs.items()):
-        leg['s'].sort(key=lambda s: s[0])
-        out.append([start_at, end_at, leg['d'][:8], [s[1:] for s in leg['s']]])     # each set: [fleet, cars, unit]
-    if not out:
-        raise Bad('no-allocations' if not allocations else 'no-vehicles')
-    return ('set', key, json.dumps({'h': headcode, 'legs': out, 'f': faults}, separators=(',', ':')))
+            allocs.append([uk_time(_text(a, 'AllocationOriginDateTime')), uk_time(_text(a, 'AllocationDestinationDateTime')),
+                           _text(a, 'DiagramNo')[:8], _int(_text(a, 'ResourceGroupPosition')), fleet[:8], cars,
+                           _text(g, 'ResourceGroupId')[:10], _place(a, 'AllocationOriginLocation'),
+                           _place(a, 'AllocationDestinationLocation')])
+    if not allocs:
+        raise Bad('no-vehicles')
+    allocs.sort(key=lambda x: (x[0], x[3]))
+    first = allocations[0]
+    return ('set', key, json.dumps({'v': 2, 'h': headcode, 'al': allocs, 'f': faults, 'o': _place(first, 'TrainOriginLocation'),
+                                    'd': _place(first, 'TrainDestLocation')}, separators=(',', ':')))
+
+
+def _place(e, name: str) -> str:
+    """1.9.1: a location's TIPLOC (e.g. LEEDS, BRADIN), as the timetable names places."""
+    for loc in _kids(e, name)[:1]:
+        for sub in _kids(loc, 'LocationSubsidiaryIdentification')[:1]:
+            return _text(sub, 'LocationSubsidiaryCode').upper()[:8]
+    return ''
 
 
 def remember(value: bytes, now: float) -> None:
@@ -663,10 +678,10 @@ def remember(value: bytes, now: float) -> None:
     if why:
         keep_sample(why, value)
     elif isinstance(got, tuple) and got[0] == 'set':     # 1.9.0: a few complete examples, for "where it splits"
-        info = json.loads(got[2])
-        if len(info['legs']) > 1:
+        al = _allocs(json.loads(got[2]))
+        if len({(x[0], x[1]) for x in al}) > 1:
             keep_sample('several-legs', value)
-        if any(len(lg[3]) > 1 for lg in info['legs']):
+        if len({x[6] for x in al}) > 1:
             keep_sample('joined-sets', value)
     with LOCK:
         STATUS['messages'] += 1
@@ -705,13 +720,45 @@ def keep_sample(why: str, value: bytes) -> None:
         pass
 
 
+def _allocs(info: dict) -> list:
+    """1.9.1: the train's allocations, one per unit and stretch. Trains saved by 1.8/1.9.0 (grouped as legs) are read as
+    one allocation per set over that leg, so nothing already collected is lost."""
+    if info.get('v') == 2:
+        return info.get('al') or []
+    out = []
+    for lg in info.get('legs') or []:
+        for n, st in enumerate(lg[3], 1):
+            out.append([lg[0], lg[1], lg[2], n, st[0], st[1], st[2] if len(st) > 2 else '', '', ''])
+    return out
+
+
+def _formation(al: list, now: float) -> list:
+    """1.9.1: the units on the train at 'now', in order: every allocation whose stretch covers now. Before it starts:
+    what it starts with; after it ends: what it ended with."""
+    on = [x for x in al if x[0] <= now < x[1]]        # a stretch ends as the next begins (never counted twice)
+    if not on:
+        later = [x for x in al if x[0] > now]
+        if later:
+            first = min(x[0] for x in later)
+            on = [x for x in later if x[0] == first]
+        elif al:
+            last = max(x[1] for x in al)
+            on = [x for x in al if x[1] == last]
+    seen, out = set(), []
+    for x in sorted(on, key=lambda x: x[3]):
+        if x[6] and x[6] in seen:                      # the same unit once, however the stretches overlap
+            continue
+        seen.add(x[6])
+        out.append(x)
+    return out
+
+
 def _index_units(key: str, text: str) -> None:
     """1.9.0: remember which train each unit is on (called with LOCK held)."""
     try:
-        for lg in json.loads(text).get('legs') or []:
-            for st in lg[3]:
-                if len(st) > 2 and st[2]:
-                    UNITS[st[2].replace(' ', '').upper()] = key
+        for x in _allocs(json.loads(text)):
+            if x[6]:
+                UNITS[x[6].replace(' ', '').upper()] = key
     except (ValueError, TypeError, IndexError):
         pass
 
@@ -724,22 +771,18 @@ def find_unit(unit: str):
         text = STORE.get(key) if key else None
     if not text:
         return None
-    for lg in json.loads(text).get('legs') or []:
-        if any(len(st) > 2 and st[2].replace(' ', '').upper() == unit for st in lg[3]):
-            return key
+    if any(x[6].replace(' ', '').upper() == unit for x in _allocs(json.loads(text))):
+        return key
     return None
 
 
-def _leg_now(legs: list, now: float):
-    leg = next((lg for lg in legs if lg[0] <= now <= lg[1]), None)
-    if leg is None:
-        before = [lg for lg in legs if lg[0] <= now]
-        leg = before[-1] if before else legs[0]
-    return leg
+def _count(cars: list) -> int:
+    seated = [c for c in cars if c[2] > 0]
+    return len(seated) if seated else len([c for c in cars if not c[5]])
 
 
 def brief(uid: str, day: str, now: float):
-    """1.9.0: for the map and the box - {'cars', 'classes', 'units'} for the leg it is on now, or None."""
+    """1.9.0: for the map and the box - {'cars', 'classes', 'units'} for the formation it has now, or None."""
     if not uid:
         return None
     key = f'{uid}|{day}'
@@ -747,29 +790,27 @@ def brief(uid: str, day: str, now: float):
     if not text:
         return None
     hit = BRIEF.get(key)
-    if hit and hit[0] is text and hit[2] <= now <= hit[3]:
+    if hit and hit[0] is text and hit[2] <= now < hit[3]:
         return hit[1]
-    legs = json.loads(text).get('legs') or []
-    if not legs:
+    al = _allocs(json.loads(text))
+    if not al:
         return None
-    leg = _leg_now(legs, now)
-    cars = [c for st in leg[3] for c in st[1]]
-    seated = [c for c in cars if c[2] > 0]
-    out = {'cars': len(seated) if seated else len([c for c in cars if not c[5]]),
-           'classes': list(dict.fromkeys(st[0].split('/')[0][:3] for st in leg[3] if st[0])),
-           'units': [st[2] for st in leg[3] if len(st) > 2 and st[2]]}
+    on = _formation(al, now)
+    out = {'cars': _count([c for x in on for c in x[5]]),
+           'classes': list(dict.fromkeys(x[4].split('/')[0][:3] for x in on if x[4])),
+           'units': [x[6] for x in on if x[6]]}
     if len(BRIEF) > 20000:
         BRIEF.clear()
-    # valid until the leg changes (or the next one starts)
-    starts = [lg[0] for lg in legs if lg[0] > now]
-    BRIEF[key] = (text, out, leg[0] if leg[0] <= now else 0, min(starts + [leg[1] if leg[1] >= now else float('inf')]))
+    edges = sorted({x[0] for x in al} | {x[1] for x in al})       # the formation can only change at these times
+    BRIEF[key] = (text, out, max([e for e in edges if e <= now], default=0.0),
+                  min([e for e in edges if e > now], default=float('inf')))
     return out
 
 
 def save_history(today: str) -> None:
-    """1.9.0: one small file per day - train -> [headcode, carriages, classes, units] - for the short-formed warning and
-    rail Spotlight, which need to know what is usual. Rewritten for yesterday/today/tomorrow; older days are left as they
-    were last written, and removed after HISTORY_DAYS."""
+    """1.9.0: one small file per day - train -> [headcode, carriages, classes, units] (its longest formation) - for the
+    short-formed warning and rail Spotlight, which need to know what is usual. Rewritten for yesterday/today/tomorrow;
+    older days are left as they were last written, and removed after HISTORY_DAYS."""
     if HISTORY_DIR is None:
         return
     with LOCK:
@@ -778,14 +819,13 @@ def save_history(today: str) -> None:
     for key, text in items:
         try:
             info = json.loads(text)
-            legs = info.get('legs') or []
-            if not legs:
+            al = _allocs(info)
+            if not al:
                 continue
-            sets = max((lg[3] for lg in legs), key=lambda ss: sum(len(st[1]) for st in ss))   # its longest formation
-            cars = [c for st in sets for c in st[1]]
-            seated = [c for c in cars if c[2] > 0]
-            days.setdefault(key[-10:], {})[key[:6]] = [info.get('h', ''), len(seated) if seated else len(cars),
-                                                     [st[0] for st in sets], [st[2] for st in sets if len(st) > 2]]
+            moments = sorted({x[0] for x in al})
+            on = max((_formation(al, t) for t in moments), key=lambda f: _count([c for x in f for c in x[5]]))
+            days.setdefault(key[-10:], {})[key[:6]] = [info.get('h', ''), _count([c for x in on for c in x[5]]),
+                                                     [x[4] for x in on], [x[6] for x in on if x[6]]]
         except (ValueError, TypeError, IndexError, KeyError):
             continue
     try:
@@ -817,8 +857,17 @@ def known(uid: str, day: str) -> bool:
     return bool(uid) and f'{uid}|{day}' in STORE
 
 
-def rows_for(uid: str, day: str, now: float) -> list:
-    """The box lines for one train (empty if the feed hasn't told us about it)."""
+def _clock(ts: float) -> str:
+    """UK clock time (the server itself runs on UTC)."""
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.fromtimestamp(ts, ZoneInfo('Europe/London')).strftime('%H:%M')
+    except Exception:
+        return time.strftime('%H:%M', time.gmtime(ts))
+
+
+def rows_for(uid: str, day: str, now: float, place=None) -> list:
+    """The box lines for one train (empty if the feed hasn't told us about it). place(tiploc) -> a station name, or ''."""
     if not uid:
         return []
     with LOCK:
@@ -826,34 +875,45 @@ def rows_for(uid: str, day: str, now: float) -> list:
     if not text:
         return []
     info = json.loads(text)
-    legs = info.get('legs') or []
-    if not legs:
+    al = _allocs(info)
+    if not al:
         return []
-    leg = _leg_now(legs, now)                                             # the leg it is on now
-    sets = leg[3]
-    cars = [c for s in sets for c in s[1]]
+    on = _formation(al, now)                                  # 1.9.1: every unit on it now (not one stretch at a time)
+    cars = [c for x in on for c in x[5]]
     if not cars:
         return []
     rows = []
+    name = place or (lambda code: '')
 
     def add(label, value, more=False):
         if value not in ('', None):
             rows.append({'label': label, 'value': str(value)[:120], **({'more': True} if more else {})})
-    seated = [c for c in cars if c[2] > 0]
-    carriages = len(seated) if seated else len([c for c in cars if not c[5]])
-    add('Carriages', carriages or '')
+    add('Carriages', _count(cars) or '')
     add('Seats', sum(c[2] for c in cars) or '')
     speeds = [c[3] for c in cars if c[3] > 0]
     add('Top speed', f'{min(speeds)} mph' if speeds else '')
-    add('Units', ' + '.join(s[2] for s in sets if len(s) > 2 and s[2]), True)      # 1.9.0 (Rob: unit numbers)
-    for n, s in enumerate(sets, 1):
-        line = ' · '.join(f'{c[0]} {c[1]}'.strip() for c in s[1] if c[0] or c[1])
-        label = f'Set {n} carriages' if len(sets) > 1 else 'Carriages in order'
+    # 1.9.1 (Rob: "where it splits"): units that come off or join part way, with the place, from the train company's plan
+    start_at, end_at = min(x[0] for x in al), max(x[1] for x in al)
+    for x in al:
+        n = _count(x[5])
+        what = f"{n} carriage{'s' if n != 1 else ''}" + (f' (unit {x[6]})' if x[6] else '')
+        if x[1] < end_at and x[8] and x[8] != info.get('d'):
+            where = name(x[8])
+            if where:
+                add('Splits', f"At {where} ({_clock(x[1])}): {what} come off"[:120])
+        if x[0] > start_at and x[7] and x[7] != info.get('o'):
+            where = name(x[7])
+            if where:
+                add('Joins', f"At {where} ({_clock(x[0])}): {what} join"[:120])
+    add('Units', ' + '.join(x[6] for x in on if x[6]), True)      # 1.9.0 (Rob: unit numbers)
+    for n, x in enumerate(on, 1):
+        line = ' · '.join(f'{c[0]} {c[1]}'.strip() for c in x[5] if c[0] or c[1])
+        label = f'Set {n} carriages' if len(on) > 1 else 'Carriages in order'
         while line:
             add(label, line[:120], True)
             line = line[120:].lstrip(' ·')
-    add('Livery code', ', '.join(dict.fromkeys(c[4] for c in cars if c[4])), True)
-    add('Diagram', leg[2], True)
+    add('Livery code', ', '.join(dict.fromkeys(c[4] for c in cars if c[4] and c[4].upper() != 'ZZ')), True)
+    add('Diagram', ', '.join(dict.fromkeys(x[2] for x in on if x[2])), True)
     faults = info.get('f') or {}
     mine = [faults[c[0]] for c in cars if c[0] in faults]
     if mine:

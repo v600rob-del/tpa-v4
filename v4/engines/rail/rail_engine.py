@@ -53,7 +53,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-ENGINE_VERSION = '1.9.0'   # 1.9.0 (Rob 9 Dec 2026, Group A preview): units, allocated class, find a unit, carriage strip; 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
+ENGINE_VERSION = '1.9.1'   # 1.9.1: carriages combined by time, where it splits/joins; 1.9.0 (Rob 9 Dec 2026, Group A preview): units, allocated class, find a unit, carriage strip; 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
 COMPONENT = 'rail'
 CONTRACT = '1.0'
 ATTRIBUTION = ('Trains: contains information of Network Rail Infrastructure Limited (Data Feeds Licence) · platforms © OpenStreetMap contributors · '
@@ -1877,7 +1877,7 @@ def details(entity_id: str, units: bool = False) -> dict:
                 # 1.9.0 (Rob: "actual class in the box"): the train company has put a different class on it
                 at = next((i for i, r in enumerate(rows) if r['label'] == 'Train type'), len(rows) - 1)
                 rows.insert(at + 1, {'label': 'Allocated', 'value': ('Class ' + ' + '.join(b['classes']))[:120]})
-            rows.extend(CONSIST.rows_for(uid, day, time.time()))
+            rows.extend(CONSIST.rows_for(uid, day, time.time(), place_name))
         except Exception:
             pass
     if t.get('platform') and t.get('platformAt'):
@@ -2466,6 +2466,13 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def place_name(tiploc: str) -> str:
+    """1.9.1: a timetable place code (TIPLOC, e.g. BRADIN) -> its station name, or '' if it isn't a station we know."""
+    stanox = STATE['tiplocs'].get((tiploc or '').upper())
+    st = STATE['stations'].get(stanox) if stanox else None
+    return st[2] if st else ''
+
+
 def unit_search(q: str) -> dict:
     """1.9.0: a unit number -> the live train it is working, with where it is drawn now."""
     out = {'component': COMPONENT, 'results': []}
@@ -2497,8 +2504,15 @@ def units_status() -> dict:
         return {'loaded': False}
     today = uk_today()
     out = CONSIST.status()
-    out['trainsOnMapWithCarriages'] = sum(1 for t in STATE['trains'].values()
-                                          if CONSIST.known(train_uid(t), t.get('day') or today))
+    by = {}                      # 1.9.1 (Rob 19:47, 1A32 LNER with none: "we don't see that very often"): per company
+    for t in STATE['trains'].values():
+        if t.get('terminated'):
+            continue
+        row = by.setdefault(OPERATORS.get(t.get('toc', ''), '') or 'Unknown', [0, 0])
+        row[1] += 1
+        row[0] += 1 if CONSIST.known(train_uid(t), t.get('day') or today) else 0
+    out['trainsOnMapWithCarriages'] = sum(v[0] for v in by.values())
+    out['byOperator'] = {k: f'{v[0]} of {v[1]}' for k, v in sorted(by.items(), key=lambda kv: -kv[1][1])}
     return out
 
 

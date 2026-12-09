@@ -7,7 +7,10 @@ u = json.load(sys.stdin).get("units", {})
 for k in ("version", "configured", "connected", "lastError", "partitions", "messages", "trainsKnown",
           "trainsOnMapWithCarriages", "trainsUpdated", "deleted", "clearedNoUnits", "otherMessages", "unreadable", "unreadableWhy",
           "skippedCompression", "loginRefusals", "restored"):
-    print(f"{k}: {u.get(k)}")' 2>/dev/null || echo "trains engine did not answer (it may still be starting: wait a minute and try again)"
+    print(f"{k}: {u.get(k)}")
+print("trains on the map with carriage details, by company:")
+for name, v in (u.get("byOperator") or {}).items():
+    print(f"  {name}: {v}")' 2>/dev/null || echo "trains engine did not answer (it may still be starting: wait a minute and try again)"
 d=/var/lib/tpa/rail/train-units-samples
 if [[ -d $d ]]; then
     echo "example files:"; ls -1 "$d" | sed 's/^/  /'
