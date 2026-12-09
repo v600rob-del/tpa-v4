@@ -34,7 +34,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 from pathlib import Path
 
-VERSION = '1.8.0'
+VERSION = '1.8.1'   # 1.8.1 (9 Dec 2026, first live run: 115 of 1133 unreadable): say WHY, keep a few examples
 BROKER = (os.environ.get('TPA_RAIL_CONSIST_BROKER') or 'pkc-z3p1v0.europe-west2.gcp.confluent.cloud:9092').strip()
 TOPIC = (os.environ.get('TPA_RAIL_CONSIST_TOPIC') or 'prod-1033-Passenger-Train-Allocation-and-Consist-1_0').strip()
 USER = (os.environ.get('TPA_RDM_CONSIST_USER') or '').strip()
@@ -62,7 +62,7 @@ STORE = {}          # 'UID|YYYY-MM-DD' -> compact JSON text (decoded only when s
 OFFSETS = {}        # partition -> next offset to read
 STATUS = {'connected': False, 'lastError': '' if CONFIGURED else 'not-set-up', 'messages': 0, 'trainsUpdated': 0,
           'deleted': 0, 'otherMessages': 0, 'unreadable': 0, 'skippedCompression': '', 'lastMessageAt': 0.0,
-          'partitions': 0, 'kb': 0, 'savedAt': 0.0, 'restored': 0, 'loginRefusals': 0}
+          'partitions': 0, 'kb': 0, 'savedAt': 0.0, 'restored': 0, 'loginRefusals': 0, 'unreadableWhy': {}}
 
 
 class KafkaError(Exception):
@@ -71,6 +71,14 @@ class KafkaError(Exception):
 
 class LoginRefused(KafkaError):
     pass
+
+
+class Bad(Exception):
+    """1.8.1: a message we could not use, with the reason (counted in status: unreadableWhy)."""
+
+
+SAMPLE_DIR = None       # 1.8.1: set by loop(): <data>/train-units-samples, up to 5 examples per reason
+SAMPLES_PER_REASON = 5
 
 
 # ------------------------------------------------------------------ small Kafka reader (standard library only)
@@ -565,12 +573,17 @@ def is_power_car(fleet: str, kind: str, specific: str, seats: int, length_m: flo
 
 def parse(value: bytes):
     """One feed message -> ('set', key, compact) / ('delete', key, None) / None (not ours / not readable)."""
-    if not value or len(value) > MAX_MESSAGE:
-        return None
+    if not value:
+        raise Bad('empty')
+    if len(value) > MAX_MESSAGE:
+        raise Bad('too-big')
     head = value[:2000]
     if b'<!DOCTYPE' in head or b'<!ENTITY' in value:      # never expand anything a message tries to define
-        return None
-    root = ET.fromstring(value)
+        raise Bad('defines-entities')
+    try:
+        root = ET.fromstring(value)
+    except ET.ParseError:
+        raise Bad('not-xml') from None
     if _local(root.tag) != 'PassengerTrainConsistMessage':
         return 'other'
     ids = []
@@ -579,8 +592,10 @@ def parse(value: bytes):
     ids.sort(key=lambda e: _text(e, 'ObjectType') != 'TR')       # the train's own ID first
     core = _text(ids[0], 'Core') if ids else ''
     start = _text(ids[0], 'StartDate') if ids else ''
+    if not ids:
+        raise Bad('no-train-id')
     if len(core) < 10:
-        return None
+        raise Bad('short-train-id')
     uid, headcode = core[4:10], core[0:4]
     allocations = _kids(root, 'Allocation')
     day = ''
@@ -591,7 +606,7 @@ def parse(value: bytes):
             break
     day = day or start[:10]
     if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day):
-        return None
+        raise Bad('no-date')
     key = f'{uid}|{day}'
     if _text(root, 'MessageStatus') == '3':       # the train company withdrew this train's allocation
         return ('delete', key, None)
@@ -622,15 +637,20 @@ def parse(value: bytes):
         leg['s'].sort(key=lambda s: s[0])
         out.append([start_at, end_at, leg['d'][:8], [s[1:] for s in leg['s']]])
     if not out:
-        return None
+        raise Bad('no-allocations' if not allocations else 'no-vehicles')
     return ('set', key, json.dumps({'h': headcode, 'legs': out, 'f': faults}, separators=(',', ':')))
 
 
 def remember(value: bytes, now: float) -> None:
+    why = ''
     try:
         got = parse(value)
-    except Exception:               # a message we can't read is counted, never allowed to stop the reader
-        got = None
+    except Bad as exc:
+        got, why = None, str(exc)
+    except Exception as exc:        # a message we can't read is counted, never allowed to stop the reader
+        got, why = None, 'error-' + type(exc).__name__
+    if why:
+        keep_sample(why, value)
     with LOCK:
         STATUS['messages'] += 1
         STATUS['lastMessageAt'] = now
@@ -638,6 +658,7 @@ def remember(value: bytes, now: float) -> None:
             STATUS['otherMessages'] += 1
         elif got is None:
             STATUS['unreadable'] += 1
+            STATUS['unreadableWhy'][why] = STATUS['unreadableWhy'].get(why, 0) + 1
         elif got[0] == 'delete':
             STORE.pop(got[1], None)
             STATUS['deleted'] += 1
@@ -648,6 +669,19 @@ def remember(value: bytes, now: float) -> None:
             if len(STORE) > MAX_TRAINS:
                 for k in list(STORE)[:len(STORE) - MAX_TRAINS]:
                     STORE.pop(k, None)
+
+
+def keep_sample(why: str, value: bytes) -> None:
+    """1.8.1: keep the first few examples of each reason on the server (open data, no logins in them)."""
+    if SAMPLE_DIR is None:
+        return
+    try:
+        SAMPLE_DIR.mkdir(parents=True, exist_ok=True)
+        have = len(list(SAMPLE_DIR.glob(why + '-*.xml')))
+        if have < SAMPLES_PER_REASON:
+            (SAMPLE_DIR / f'{why}-{have + 1}.xml').write_bytes((value or b'')[:40000])
+    except OSError:
+        pass
 
 
 def tidy(today: str) -> None:
@@ -805,7 +839,9 @@ def session(path: Path, today) -> None:
 
 def loop(data_dir: Path, today) -> None:
     """Runs for ever in its own thread (only started when the login is set up)."""
+    global SAMPLE_DIR
     path = data_dir / 'train-units.json'
+    SAMPLE_DIR = data_dir / 'train-units-samples'
     restore(path)
     tidy(today())
     wait = 30

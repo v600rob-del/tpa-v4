@@ -56,6 +56,6 @@ echo "================ COPY FROM HERE ================"
 curl -s --max-time 5 http://127.0.0.1:8784/status | python3 -c 'import json,sys
 u = json.load(sys.stdin).get("units", {})
 for k in ("version", "configured", "connected", "lastError", "partitions", "messages", "trainsKnown",
-          "trainsOnMapWithCarriages", "unreadable", "skippedCompression", "loginRefusals"):
+          "trainsOnMapWithCarriages", "unreadable", "unreadableWhy", "skippedCompression", "loginRefusals"):
     print(f"{k}: {u.get(k)}")' 2>/dev/null || echo "trains engine did not answer (it may still be starting: wait a minute and run this again, pressing Enter three times)"
 echo "================ COPY TO HERE =================="

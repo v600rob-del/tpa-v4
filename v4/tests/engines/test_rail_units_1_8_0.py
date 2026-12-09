@@ -277,6 +277,18 @@ class Units(unittest.TestCase):
             c.remember(junk, self.now)
         self.assertEqual(len(c.STORE), 0)
         self.assertEqual(c.STATUS['messages'], 5)
+        # 1.8.1: each one says why (the <Other/> message is a different message type, counted separately)
+        self.assertEqual(c.STATUS['unreadableWhy'], {'empty': 1, 'not-xml': 1, 'defines-entities': 1, 'short-train-id': 1})
+        self.assertEqual(c.STATUS['otherMessages'], 1)
+
+    def test_examples_are_kept_per_reason(self):
+        c = self.consist()
+        c.SAMPLE_DIR = Path(self.tmp.name) / 'samples'
+        for _ in range(7):
+            c.remember(b'not xml', self.now)
+        c.remember(message(self.day, self.now).split(b'<Allocation>')[0] + b'</PassengerTrainConsistMessage>', self.now)
+        names = sorted(x.name for x in c.SAMPLE_DIR.iterdir())
+        self.assertEqual(names, ['no-allocations-1.xml'] + [f'not-xml-{n}.xml' for n in range(1, 6)])
 
     def test_old_days_are_tidied(self):
         c = self.consist()
