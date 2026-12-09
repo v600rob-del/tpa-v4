@@ -53,7 +53,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-ENGINE_VERSION = '1.7.2'
+ENGINE_VERSION = '1.8.0'   # 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
 COMPONENT = 'rail'
 CONTRACT = '1.0'
 ATTRIBUTION = ('Trains: contains information of Network Rail Infrastructure Limited (Data Feeds Licence) · platforms © OpenStreetMap contributors · '
@@ -190,6 +190,17 @@ PENDING = []           # legs waiting to be worked out (newest last)
 PENDING_SET = set()
 ROUTE_WAKE = threading.Event()
 ROUTER = None
+# 1.8.0 (Rob 9 Dec 2026 14:32, trains unfrozen for this job only): the train companies' allocations (how many carriages,
+# seats, top speed...) live in their own file, consist.py, and only show in a box when asked for with units=1 (the
+# test address ?units=1) until Rob approves them for everyone. Without its Marketplace login it does nothing at all.
+try:
+    import importlib.util as _ilu
+    _spec = _ilu.spec_from_file_location('tpa_rail_consist', Path(__file__).resolve().parent / 'consist.py')
+    CONSIST = _ilu.module_from_spec(_spec)
+    _spec.loader.exec_module(CONSIST)
+except Exception as _exc:     # a problem in the add-on must never stop the trains
+    CONSIST = None
+    print('Train units add-on not loaded:', type(_exc).__name__, flush=True)
 PLACED = {}            # 0.4.2: (lon, lat) of a station/timing point -> the nearest point on the track
 
 
@@ -1827,7 +1838,7 @@ def timetable_details(entity_id: str) -> dict:
     return out
 
 
-def details(entity_id: str) -> dict:
+def details(entity_id: str, units: bool = False) -> dict:
     if entity_id.startswith('rail:TT'):
         return timetable_details(entity_id)
     out = {'component': COMPONENT, 'id': entity_id, 'rows': []}
@@ -1855,6 +1866,13 @@ def details(entity_id: str) -> dict:
     add('Type', kind_of(t)[1])
     add('Train type', what)
     add('Operator', OPERATORS.get(t.get('toc', '')))
+    if units and CONSIST is not None:      # 1.8.0: carriages, seats, top speed (+ the "More details" extras)
+        with LOCK:
+            uid = train_uid(t)
+        try:
+            rows.extend(CONSIST.rows_for(uid, t.get('day') or uk_today(), time.time()))
+        except Exception:
+            pass
     if t.get('platform') and t.get('platformAt'):
         with LOCK:
             place = ((STATE['stations'] or {}).get(t['platformAt']) or STATE['points'].get(t['platformAt']) or (0, 0, ''))[2]
@@ -2414,13 +2432,15 @@ class Handler(BaseHTTPRequestHandler):
                                                       'foundByPlace': STATE['placeMatched'], 'foundByPlaceDropped': STATE['placeDropped'],
                                                       **link_counts()},
                                         'publish': publish_summary(),      # 1.6.0: trains as published files
+                                        'units': units_status(),     # 1.8.0
                                         'platformMap': {'known': STATE['platformsKnown'], 'error': STATE['platformsError'],
                                                         'builtAt': iso(STATE['platformsBuiltAt']) if STATE['platformsBuiltAt'] else None,
                                                         'drawnOnPlatformLastView': STATE['drawnOnPlatform']}})
         if split.path == '/snapshot':
             return self.reply(200, snapshot(parse_bbox(split.query)))
         if split.path == '/details':
-            return self.reply(200, details((parse_qs(split.query).get('id') or [''])[0][:140]))
+            q = parse_qs(split.query)
+            return self.reply(200, details((q.get('id') or [''])[0][:140], (q.get('units') or [''])[0] == '1'))
         return self.reply(404, {'error': 'not found'})
 
     def do_POST(self):  # noqa: N802
@@ -2428,6 +2448,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         pass
+
+
+def units_status() -> dict:
+    """1.8.0: the allocation feed's health, and how many trains on the map right now it has told us about.
+    Called with LOCK held."""
+    if CONSIST is None:
+        return {'loaded': False}
+    today = uk_today()
+    out = CONSIST.status()
+    out['trainsOnMapWithCarriages'] = sum(1 for t in STATE['trains'].values()
+                                          if CONSIST.known(train_uid(t), t.get('day') or today))
+    return out
 
 
 def leg_key(t: dict):
@@ -2493,12 +2525,16 @@ def main() -> None:
     threading.Thread(target=platforms_loop, daemon=True).start()
     threading.Thread(target=schedule_loop, daemon=True).start()
     threading.Thread(target=onward_loop, daemon=True).start()
+    if CONSIST is not None and CONSIST.CONFIGURED:   # 1.8.0: only with the Marketplace login typed in
+        threading.Thread(target=CONSIST.loop, args=(DATA, uk_today), daemon=True).start()
     if TILES_DIR:                    # 1.6.0: trains as published files (on the server: /run/tpa-rail-tiles)
         threading.Thread(target=publish_worker, daemon=True).start()
     with ThreadingHTTPServer(('127.0.0.1', port), Handler) as server:
         print('=' * 60, flush=True)
         print(f'TPA TRAIN ENGINE {ENGINE_VERSION} on http://127.0.0.1:{port}/ (this PC only)', flush=True)
         print('Network Rail login: ' + ('set for this session' if HAVE_LOGIN else 'NOT SET - no train data will be fetched'), flush=True)
+        print('Train carriages (Rail Data Marketplace): ' + ('login set' if CONSIST is not None and CONSIST.CONFIGURED
+                                                             else 'not set up - boxes simply leave it out'), flush=True)
         print('Listens to Network Rail only while the map is open (and 10 min after).', flush=True)
         print(f'Timing points known: {len(points)} · trains remembered from last run: {restored}', flush=True)
         print('Keep this window open. Close it to stop trains only.', flush=True)

@@ -70,6 +70,8 @@ function busPhoto(reg,onFound,open){const a=PHOTO_ANS.get(reg);if(a)return a.sta
 // 4.108.0 (Rob 26 Nov 17:26-17:28, plane photos): the registration and the type from the box ("Registration", "Aircraft");
 // the server only gives a photo that names that type (photos.PlaneFinder). 4.109.0 (Rob 19:14 "I'm happy with that,
 // switch to everyone"): for everyone; ?planephotos=0 turns them off. Never in Kids.
+// 4.131.0 (Rob 9 Dec 2026): ONLY with ?units=1, a train's box adds its carriages, seats and top speed (rail 1.8.0)
+const UNITS_ON=!KIDS&&new URLSearchParams(location.search).get('units')==='1';
 const PLANE_PHOTOS_ON=!KIDS&&new URLSearchParams(location.search).get('planephotos')!=='0';
 function planeAsk(e,d){const rows=Array.isArray(d.rows)?d.rows:[],get=l=>String(rows.find(x=>x&&x.label===l)?.value||'').trim();
   const reg=get('Registration').toUpperCase().replace(/[^A-Z0-9-]/g,'');
@@ -660,7 +662,7 @@ async function loadDetails(e,box){
   clearTimeout(detailsTimer);
   if(!state.live[e.component])return;
   try{
-    const r=await fetch(`/api/v4/components/${e.component}/details?id=${encodeURIComponent(e.id)}${TRACK_ON&&e.component==='air'?'&full=1':''}`,{cache:'no-store'});
+    const r=await fetch(`/api/v4/components/${e.component}/details?id=${encodeURIComponent(e.id)}${TRACK_ON&&e.component==='air'?'&full=1':''}${UNITS_ON&&e.component==='rail'?'&units=1':''}`,{cache:'no-store'});
     if(!r.ok){box.replaceChildren();return;}      // an engine without details: nothing extra
     const d=await r.json();
     if(!state.selected||state.selected.id!==e.id||!box.isConnected)return;

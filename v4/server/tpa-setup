@@ -63,6 +63,10 @@ echo "1) TomTom (road traffic)";          save_one road.env TOMTOM_API_KEY "TomT
 echo "2) BODS (buses)";                   save_one bus.env  TPA_BODS_API_KEY "BODS key"
 echo "3) Network Rail (trains)";          save_one rail.env TPA_NR_USERNAME "Network Rail login email"
                                           save_one rail.env TPA_NR_PASSWORD "Network Rail password"
+echo "3b) Rail Data Marketplace - train carriages (optional; press Enter to skip)"   # rail 1.8.0 (Rob 9 Dec 2026)
+                                          save_one rail.env TPA_RDM_CONSIST_USER "Marketplace consist username"
+                                          save_one rail.env TPA_RDM_CONSIST_PASSWORD "Marketplace consist password"
+                                          save_one rail.env TPA_RDM_CONSIST_GROUP "Marketplace consist group"
 echo "4) FlyItalyADSB (planes)";          save_one air.env  TPA_FLYITALY_API_KEY "FlyItalyADSB key"
 
 # ---- private test password (the site stays private until Network Rail reply) -------

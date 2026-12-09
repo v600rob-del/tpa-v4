@@ -59,6 +59,15 @@ if isinstance(pub, dict) and pub.get("dir"):   # kit 4.66: ready-made files (tra
     if pub.get("error"):
         bits.append("ERROR " + str(pub["error"]))
     print(" " * 9 + "published files: " + ", ".join(bits))
+u = d.get("units")
+if isinstance(u, dict) and u.get("configured"):   # rail 1.8.0: train carriages (Rail Data Marketplace)
+    bits = [f"{k}={u[k]}" for k in ("connected", "trainsKnown", "trainsOnMapWithCarriages", "messages", "lastMessageAt", "loginRefusals")
+            if u.get(k) not in ("", None)]
+    if u.get("lastError"):
+        bits.append("ERROR " + str(u["lastError"]))
+    if u.get("skippedCompression"):
+        bits.append("SKIPPED " + str(u["skippedCompression"]))
+    print(" " * 9 + "train carriages: " + ", ".join(bits))
 if isinstance(d.get("measure"), dict):   # bus 0.5.9: accuracy figures
     print(" " * 9 + "measure: " + ", ".join(f"{k}={v}" for k, v in d["measure"].items() if v is not None))
 ' "$1" || { printf '%-8s status unreadable\n' "$1"; ok=0; }

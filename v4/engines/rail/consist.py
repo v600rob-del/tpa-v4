@@ -1,0 +1,838 @@
+"""TPA train engine add-on 1.8.0: which units and carriages each train has (Rob 9 Dec 2026, 14:24-14:32: "number 4,
+why not now?" ... "yes" to unfreezing trains for this job only; nothing on the main site until he approves).
+
+Source: Rail Data Marketplace product "NWR Passenger Train Allocation and Consist" (Network Rail, from the train
+companies' WebGemini allocations). Each message is about ONE train journey and lists, leg by leg, the units/sets
+put on it and every vehicle in them (number, type, seats, top speed, livery, recorded faults). The train companies
+keep it up to date, so it can be wrong after a late swap, and some companies (e.g. London Overground) don't send it.
+The box therefore never claims more than "the train company's allocation".
+
+Delivery is Kafka (SASL_SSL, PLAIN login) and each message is XML. Like every TPA engine this uses Python's own
+standard library only: this file holds a small Kafka reader of its own (just what a reader needs: log in, find the
+topic's partitions, ask where to start, fetch). No consumer group is joined: where we have got to is kept in our own
+file on the server, so a restart carries on from there and a long gap is caught up from the feed's history.
+
+Rob's choices (9 Dec 2026, tick boxes): in the box straight away: number of carriages, total seats, top speed.
+Behind "More details": carriage by carriage, livery code, diagram number, recorded faults. (Unit numbers not ticked.)
+
+Login: TPA_RDM_CONSIST_USER / TPA_RDM_CONSIST_PASSWORD (typed in with sudo tpa-setup); never logged or returned.
+Without them this file does nothing at all.
+"""
+from __future__ import annotations
+
+import gzip
+import io
+import json
+import os
+import re
+import socket
+import ssl
+import struct
+import threading
+import time
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta
+from pathlib import Path
+
+VERSION = '1.8.0'
+BROKER = (os.environ.get('TPA_RAIL_CONSIST_BROKER') or 'pkc-z3p1v0.europe-west2.gcp.confluent.cloud:9092').strip()
+TOPIC = (os.environ.get('TPA_RAIL_CONSIST_TOPIC') or 'prod-1033-Passenger-Train-Allocation-and-Consist-1_0').strip()
+USER = (os.environ.get('TPA_RDM_CONSIST_USER') or '').strip()
+PASSWORD = os.environ.get('TPA_RDM_CONSIST_PASSWORD') or ''
+GROUP = (os.environ.get('TPA_RDM_CONSIST_GROUP') or '').strip()   # kept for later: we read without joining a group
+CONFIGURED = bool(USER and PASSWORD)
+CLIENT_ID = 'tpa-train-units'
+# Test hook (like the engine's other ones): only this PC may stand in for the Marketplace, without TLS.
+_t_kafka = os.environ.get('TPA_RAIL_TEST_KAFKA', '').strip()
+if _t_kafka and not re.fullmatch(r'127\.0\.0\.1:\d{2,5}', _t_kafka):
+    raise SystemExit('TPA_RAIL_TEST_KAFKA must be 127.0.0.1:port')
+if _t_kafka:
+    BROKER = _t_kafka
+USE_TLS = not _t_kafka
+
+FIRST_START_LOOKBACK = 30 * 3600   # a first start reads the last 30 hours (allocations are often sent the day before)
+KEEP_DAYS = (-1, 0, 1)             # run dates kept: yesterday, today, tomorrow
+MAX_TRAINS = 80000
+MAX_MESSAGE = 4_000_000            # one message (the feed's biggest, with many faults, are about 1-2 MB)
+MAX_UNPACKED = 64_000_000          # one record batch once unpacked
+SAVE_EVERY = 60
+
+LOCK = threading.Lock()
+STORE = {}          # 'UID|YYYY-MM-DD' -> compact JSON text (decoded only when someone opens that train's box)
+OFFSETS = {}        # partition -> next offset to read
+STATUS = {'connected': False, 'lastError': '' if CONFIGURED else 'not-set-up', 'messages': 0, 'trainsUpdated': 0,
+          'deleted': 0, 'otherMessages': 0, 'unreadable': 0, 'skippedCompression': '', 'lastMessageAt': 0.0,
+          'partitions': 0, 'kb': 0, 'savedAt': 0.0, 'restored': 0, 'loginRefusals': 0}
+
+
+class KafkaError(Exception):
+    pass
+
+
+class LoginRefused(KafkaError):
+    pass
+
+
+# ------------------------------------------------------------------ small Kafka reader (standard library only)
+class Out:
+    """Builds a Kafka request body."""
+    def __init__(self):
+        self.b = bytearray()
+
+    def i8(self, v): self.b += struct.pack('>b', v); return self
+    def i16(self, v): self.b += struct.pack('>h', v); return self
+    def i32(self, v): self.b += struct.pack('>i', v); return self
+    def i64(self, v): self.b += struct.pack('>q', v); return self
+
+    def s(self, v):
+        raw = v.encode('utf-8')
+        return self.i16(len(raw))._raw(raw)
+
+    def by(self, v):
+        return self.i32(len(v))._raw(v)
+
+    def _raw(self, v):
+        self.b += v
+        return self
+
+
+class In:
+    """Reads a Kafka response body."""
+    def __init__(self, data: bytes, pos: int = 0):
+        self.d, self.p = data, pos
+
+    def _take(self, n):
+        if self.p + n > len(self.d):
+            raise KafkaError('short-reply')
+        v = self.d[self.p:self.p + n]
+        self.p += n
+        return v
+
+    def i8(self): return struct.unpack('>b', self._take(1))[0]
+    def i16(self): return struct.unpack('>h', self._take(2))[0]
+    def i32(self): return struct.unpack('>i', self._take(4))[0]
+    def i64(self): return struct.unpack('>q', self._take(8))[0]
+
+    def s(self):
+        n = self.i16()
+        return None if n < 0 else self._take(n).decode('utf-8', 'replace')
+
+    def by(self):
+        n = self.i32()
+        return None if n < 0 else self._take(n)
+
+    def ints(self):
+        return [self.i32() for _ in range(max(0, self.i32()))]
+
+
+def varint(data: bytes, pos: int):
+    """Kafka's zig-zag variable-length number -> (value, next position)."""
+    shift = result = 0
+    while True:
+        if pos >= len(data):
+            raise KafkaError('short-record')
+        b = data[pos]
+        pos += 1
+        result |= (b & 0x7F) << shift
+        if b < 0x80:
+            return (result >> 1) ^ -(result & 1), pos
+        shift += 7
+        if shift > 63:
+            raise KafkaError('bad-varint')
+
+
+def snappy_raw(src: bytes) -> bytes:
+    pos = shift = size = 0
+    while True:
+        b = src[pos]
+        pos += 1
+        size |= (b & 0x7F) << shift
+        if b < 0x80:
+            break
+        shift += 7
+    if size > MAX_UNPACKED:
+        raise KafkaError('too-big')
+    out = bytearray()
+    while pos < len(src):
+        tag = src[pos]
+        pos += 1
+        kind = tag & 3
+        if kind == 0:
+            n = tag >> 2
+            if n >= 60:
+                extra = n - 59
+                n = int.from_bytes(src[pos:pos + extra], 'little')
+                pos += extra
+            n += 1
+            out += src[pos:pos + n]
+            pos += n
+            continue
+        if kind == 1:
+            n, off = ((tag >> 2) & 7) + 4, ((tag >> 5) << 8) | src[pos]
+            pos += 1
+        elif kind == 2:
+            n, off = (tag >> 2) + 1, int.from_bytes(src[pos:pos + 2], 'little')
+            pos += 2
+        else:
+            n, off = (tag >> 2) + 1, int.from_bytes(src[pos:pos + 4], 'little')
+            pos += 4
+        _copy_back(out, off, n)
+    if len(out) != size:
+        raise KafkaError('bad-snappy')
+    return bytes(out)
+
+
+def _copy_back(out: bytearray, off: int, n: int) -> None:
+    if off <= 0 or off > len(out):
+        raise KafkaError('bad-match')
+    if off >= n:
+        start = len(out) - off
+        out += out[start:start + n]
+    else:                       # overlapping copy (repeats a short pattern)
+        for _ in range(n):
+            out.append(out[-off])
+    if len(out) > MAX_UNPACKED:
+        raise KafkaError('too-big')
+
+
+def snappy(src: bytes) -> bytes:
+    """Kafka's Java clients frame snappy in blocks (the 'xerial' wrapper); others send it plain."""
+    if src[:8] != b'\x82SNAPPY\x00':
+        return snappy_raw(src)
+    pos, out = 16, bytearray()
+    while pos + 4 <= len(src):
+        n = struct.unpack('>i', src[pos:pos + 4])[0]
+        pos += 4
+        out += snappy_raw(src[pos:pos + n])
+        pos += n
+        if len(out) > MAX_UNPACKED:
+            raise KafkaError('too-big')
+    return bytes(out)
+
+
+def lz4_frame(src: bytes) -> bytes:
+    if src[:4] != b'\x04\x22\x4d\x18':
+        raise KafkaError('bad-lz4')
+    flg = src[4]
+    pos = 6 + (8 if flg & 0x08 else 0) + (4 if flg & 0x01 else 0) + 1
+    out = bytearray()
+    while pos + 4 <= len(src):
+        n = struct.unpack('<I', src[pos:pos + 4])[0]
+        pos += 4
+        if n == 0:
+            break
+        size = n & 0x7FFFFFFF
+        block = src[pos:pos + size]
+        pos += size + (4 if flg & 0x10 else 0)
+        if n & 0x80000000:
+            out += block
+        else:
+            _lz4_block(block, out)
+        if len(out) > MAX_UNPACKED:
+            raise KafkaError('too-big')
+    return bytes(out)
+
+
+def _lz4_block(src: bytes, out: bytearray) -> None:
+    pos, end = 0, len(src)
+    while pos < end:
+        token = src[pos]
+        pos += 1
+        n = token >> 4
+        if n == 15:
+            while True:
+                b = src[pos]
+                pos += 1
+                n += b
+                if b != 255:
+                    break
+        out += src[pos:pos + n]
+        pos += n
+        if pos >= end:
+            return
+        off = src[pos] | (src[pos + 1] << 8)
+        pos += 2
+        m = token & 15
+        if m == 15:
+            while True:
+                b = src[pos]
+                pos += 1
+                m += b
+                if b != 255:
+                    break
+        _copy_back(out, off, m + 4)
+
+
+def unpack(codec: int, data: bytes) -> bytes:
+    if codec == 0:
+        return data
+    if codec == 1:
+        with gzip.GzipFile(fileobj=io.BytesIO(data)) as f:
+            out = f.read(MAX_UNPACKED + 1)
+        if len(out) > MAX_UNPACKED:
+            raise KafkaError('too-big')
+        return out
+    if codec == 2:
+        return snappy(data)
+    if codec == 3:
+        return lz4_frame(data)
+    if codec == 4:
+        try:                      # Python 3.14 has zstd built in; the server's 3.12 does not
+            from compression import zstd   # type: ignore
+            return zstd.decompress(data)
+        except ImportError:
+            raise KafkaError('zstd') from None
+    raise KafkaError(f'codec-{codec}')
+
+
+def records(data: bytes, want_from: int):
+    """Messages in a fetched record set -> (list of (offset, value), next offset to ask for).
+    The last batch may be cut short by the broker: that is normal, it comes again next time."""
+    pos, out, nxt = 0, [], want_from
+    while pos + 61 <= len(data):
+        base, length = struct.unpack('>qi', data[pos:pos + 12])
+        if length <= 0 or pos + 12 + length > len(data):
+            break
+        magic = data[pos + 16]
+        attrs = struct.unpack('>h', data[pos + 21:pos + 23])[0]
+        last_delta = struct.unpack('>i', data[pos + 23:pos + 27])[0]
+        count = struct.unpack('>i', data[pos + 57:pos + 61])[0]
+        body = data[pos + 61:pos + 12 + length]
+        pos += 12 + length
+        nxt = max(nxt, base + last_delta + 1)
+        if magic != 2:            # a very old message format: never expected from this feed, so note it and move on
+            with LOCK:
+                STATUS['skippedCompression'] = f'old-format-{magic}'
+            continue
+        if attrs & 0x20:          # a transaction marker, not a message
+            continue
+        try:
+            raw = unpack(attrs & 7, body)
+        except KafkaError as exc:
+            if str(exc) == 'zstd' or str(exc).startswith('codec-'):
+                with LOCK:
+                    STATUS['skippedCompression'] = str(exc)
+                continue
+            with LOCK:
+                STATUS['unreadable'] += 1
+            continue
+        except Exception:         # a damaged batch is skipped, never allowed to stop the reader
+            with LOCK:
+                STATUS['unreadable'] += 1
+            continue
+        try:
+            p = 0
+            for _ in range(max(0, count)):
+                size, p = varint(raw, p)
+                end = p + size
+                p += 1                                # attributes
+                _, p = varint(raw, p)                 # timestamp delta
+                delta, p = varint(raw, p)
+                klen, p = varint(raw, p)
+                p += max(0, klen)
+                vlen, p = varint(raw, p)
+                value = raw[p:p + vlen] if vlen >= 0 else b''
+                p = end
+                if base + delta >= want_from:
+                    out.append((base + delta, value))
+        except (KafkaError, IndexError):
+            with LOCK:
+                STATUS['unreadable'] += 1
+    return out, nxt
+
+
+class Broker:
+    """One connection to one Kafka server, logged in."""
+    def __init__(self, host: str, port: int, versions: dict | None = None):
+        self.host, self.port, self.corr = host, port, 0
+        raw = socket.create_connection((host, port), timeout=40)
+        if USE_TLS:
+            raw = ssl.create_default_context().wrap_socket(raw, server_hostname=host)
+        self.sock = raw
+        try:
+            self.v = versions or self._versions()
+            if USER:
+                self._login()
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+    def call(self, key: int, version: int, body: Out) -> In:
+        self.corr = (self.corr + 1) & 0x7FFFFFFF
+        cid = CLIENT_ID.encode()
+        head = struct.pack('>hhih', key, version, self.corr, len(cid)) + cid
+        msg = head + bytes(body.b)
+        self.sock.sendall(struct.pack('>i', len(msg)) + msg)
+        size = struct.unpack('>i', self._exact(4))[0]
+        if size < 4 or size > 64_000_000:
+            raise KafkaError('bad-size')
+        data = self._exact(size)
+        if struct.unpack('>i', data[:4])[0] != self.corr:
+            raise KafkaError('out-of-step')
+        with LOCK:
+            STATUS['kb'] += size // 1024
+        return In(data, 4)
+
+    def _exact(self, n: int) -> bytes:
+        buf = bytearray()
+        while len(buf) < n:
+            chunk = self.sock.recv(min(1 << 20, n - len(buf)))
+            if not chunk:
+                raise KafkaError('closed')
+            buf += chunk
+        return bytes(buf)
+
+    def _versions(self) -> dict:
+        r = self.call(18, 0, Out())
+        r.i16()
+        return {r.i16(): (r.i16(), r.i16()) for _ in range(max(0, r.i32()))}
+
+    def pick(self, key: int, lowest: int, highest: int) -> int:
+        lo, hi = self.v.get(key, (0, -1))
+        best = min(hi, highest)
+        if best < max(lo, lowest):
+            raise KafkaError(f'no-common-version-{key}')
+        return best
+
+    def _login(self) -> None:
+        r = self.call(17, 1, Out().s('PLAIN'))
+        if r.i16() != 0:
+            raise KafkaError('login-method-refused')
+        v = self.pick(36, 0, 1)
+        r = self.call(36, v, Out().by(b'\0' + USER.encode() + b'\0' + PASSWORD.encode()))
+        if r.i16() != 0:
+            raise LoginRefused('login-refused')
+
+    # -- topic layout: partition -> (leader host, port)
+    def metadata(self, topic: str):
+        v = self.pick(3, 4, 8)
+        body = Out().i32(1).s(topic).i8(0)
+        if v >= 8:
+            body.i8(0).i8(0)
+        r = self.call(3, v, body)
+        r.i32()
+        brokers = {}
+        for _ in range(r.i32()):
+            node, host, port = r.i32(), r.s(), r.i32()
+            r.s()
+            brokers[node] = (host, port)
+        r.s(); r.i32()
+        parts = {}
+        for _ in range(r.i32()):
+            err, name = r.i16(), r.s()
+            r.i8()
+            for _ in range(r.i32()):
+                perr, index, leader = r.i16(), r.i32(), r.i32()
+                if v >= 7:
+                    r.i32()
+                r.ints(); r.ints()
+                if v >= 5:
+                    r.ints()
+                if name == topic and perr == 0 and leader in brokers:
+                    parts[index] = brokers[leader]
+            if v >= 8:
+                r.i32()
+            if name == topic and err:
+                raise KafkaError({29: 'not-allowed-to-read-topic', 3: 'topic-not-found'}.get(err, f'topic-error-{err}'))
+        return parts
+
+    def offsets(self, topic: str, parts: list, when: int) -> dict:
+        """when: -2 = oldest kept, -1 = newest, else ms since 1970 (first message at or after then)."""
+        v = self.pick(2, 1, 5)
+        body = Out().i32(-1)
+        if v >= 2:
+            body.i8(0)
+        body.i32(1).s(topic).i32(len(parts))
+        for p in parts:
+            body.i32(p)
+            if v >= 4:
+                body.i32(-1)
+            body.i64(when)
+        r = self.call(2, v, body)
+        if v >= 2:
+            r.i32()
+        out = {}
+        for _ in range(r.i32()):
+            r.s()
+            for _ in range(r.i32()):
+                p, err = r.i32(), r.i16()
+                r.i64()
+                off = r.i64()
+                if v >= 4:
+                    r.i32()
+                if err == 0:
+                    out[p] = off
+        return out
+
+    def fetch(self, topic: str, want: dict, wait_ms: int = 5000) -> dict:
+        """want: partition -> offset. Returns partition -> (error, record bytes)."""
+        v = self.pick(1, 4, 11)
+        body = Out().i32(-1).i32(wait_ms).i32(1).i32(16_000_000).i8(0)
+        if v >= 7:
+            body.i32(0).i32(-1)
+        body.i32(1).s(topic).i32(len(want))
+        for p, off in want.items():
+            body.i32(p)
+            if v >= 9:
+                body.i32(-1)
+            body.i64(off)
+            if v >= 5:
+                body.i64(-1)
+            body.i32(8_000_000)
+        if v >= 7:
+            body.i32(0)
+        if v >= 11:
+            body.s('')
+        r = self.call(1, v, body)
+        r.i32()
+        if v >= 7:
+            err = r.i16()
+            r.i32()
+            if err:
+                raise KafkaError(f'fetch-error-{err}')
+        out = {}
+        for _ in range(r.i32()):
+            r.s()
+            for _ in range(r.i32()):
+                p, err = r.i32(), r.i16()
+                r.i64(); r.i64()
+                if v >= 5:
+                    r.i64()
+                n = r.i32()
+                for _ in range(max(0, n)):
+                    r.i64(); r.i64()
+                if v >= 11:
+                    r.i32()
+                out[p] = (err, r.by() or b'')
+        return out
+
+
+# ------------------------------------------------------------------ the messages themselves
+def _local(tag: str) -> str:
+    return tag.rsplit('}', 1)[-1]
+
+
+def _kids(e, name: str):
+    return [c for c in e if _local(c.tag) == name]
+
+
+def _text(e, name: str) -> str:
+    for c in e:
+        if _local(c.tag) == name:
+            return (c.text or '').strip()
+    return ''
+
+
+def _int(text: str) -> int:
+    try:
+        return int(float(text))
+    except (TypeError, ValueError):
+        return 0
+
+
+def uk_time(text: str) -> float:
+    """'2026-12-09T14:05:00' (UK clock time, as the feed sends it) or with an offset -> seconds since 1970."""
+    if not text:
+        return 0.0
+    try:
+        d = datetime.fromisoformat(text.strip().replace('Z', '+00:00'))
+    except ValueError:
+        return 0.0
+    if d.tzinfo is None:
+        try:
+            from zoneinfo import ZoneInfo
+            d = d.replace(tzinfo=ZoneInfo('Europe/London'))
+        except Exception:
+            pass
+    return d.timestamp()
+
+
+def is_power_car(fleet: str, kind: str, specific: str, seats: int, length_m: float) -> bool:
+    """A locomotive or power car is not a carriage (e.g. the short power pack in the middle of a Class 755)."""
+    kind, specific = kind.lower(), specific.lower()
+    if 'power' in kind or 'power' in specific:
+        return True
+    if seats == 0 and (kind in ('l', 'loco', 'locomotive') or specific in ('pc', 'pp', 'pwr', 'powercar', 'power-car')):
+        return True
+    return fleet[:3] in ('755', '756') and seats == 0 and 0 < length_m < 10
+
+
+def parse(value: bytes):
+    """One feed message -> ('set', key, compact) / ('delete', key, None) / None (not ours / not readable)."""
+    if not value or len(value) > MAX_MESSAGE:
+        return None
+    head = value[:2000]
+    if b'<!DOCTYPE' in head or b'<!ENTITY' in value:      # never expand anything a message tries to define
+        return None
+    root = ET.fromstring(value)
+    if _local(root.tag) != 'PassengerTrainConsistMessage':
+        return 'other'
+    ids = []
+    for toi in _kids(root, 'TrainOperationalIdentification'):
+        ids += _kids(toi, 'TransportOperationalIdentifiers')
+    ids.sort(key=lambda e: _text(e, 'ObjectType') != 'TR')       # the train's own ID first
+    core = _text(ids[0], 'Core') if ids else ''
+    start = _text(ids[0], 'StartDate') if ids else ''
+    if len(core) < 10:
+        return None
+    uid, headcode = core[4:10], core[0:4]
+    allocations = _kids(root, 'Allocation')
+    day = ''
+    for a in allocations:
+        t = _text(a, 'TrainOriginDateTime')
+        if re.match(r'\d{4}-\d{2}-\d{2}', t):
+            day = t[:10]
+            break
+    day = day or start[:10]
+    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day):
+        return None
+    key = f'{uid}|{day}'
+    if _text(root, 'MessageStatus') == '3':       # the train company withdrew this train's allocation
+        return ('delete', key, None)
+    legs, faults = {}, {}
+    for a in allocations:
+        window = (uk_time(_text(a, 'AllocationOriginDateTime')), uk_time(_text(a, 'AllocationDestinationDateTime')))
+        leg = legs.setdefault(window, {'d': _text(a, 'DiagramNo'), 's': []})
+        for g in _kids(a, 'ResourceGroup')[:1]:
+            fleet = _text(g, 'FleetId')
+            cars = []
+            for veh in sorted(_kids(g, 'Vehicle'), key=lambda x: _int(_text(x, 'ResourcePosition'))):
+                vid, specific, kind = _text(veh, 'VehicleId'), _text(veh, 'SpecificType'), _text(veh, 'TypeOfVehicle')
+                seats, speed = _int(_text(veh, 'NumberOfSeats')), _int(_text(veh, 'MaximumSpeed'))
+                length = 0.0
+                for ln in _kids(veh, 'Length')[:1]:
+                    unit = _text(ln, 'Measure').lower()
+                    length = _int(_text(ln, 'Value')) / (1000.0 if unit == 'mm' else 1.0)
+                power = is_power_car(fleet, kind, specific, seats, length)
+                cars.append([vid[:12], (specific or kind)[:8], seats, speed, _text(veh, 'Livery')[:4], 1 if power else 0])
+                found = [_text(d, 'DefectDescription') for d in _kids(veh, 'Defect')]
+                if found and vid:
+                    faults[vid[:12]] = [len(found), next((f for f in found if f), '')[:70]]
+            if _text(a, 'Reversed').upper() == 'Y':
+                cars.reverse()
+            leg['s'].append([_int(_text(a, 'ResourceGroupPosition')), fleet[:8], cars])
+    out = []
+    for (start_at, end_at), leg in sorted(legs.items()):
+        leg['s'].sort(key=lambda s: s[0])
+        out.append([start_at, end_at, leg['d'][:8], [s[1:] for s in leg['s']]])
+    if not out:
+        return None
+    return ('set', key, json.dumps({'h': headcode, 'legs': out, 'f': faults}, separators=(',', ':')))
+
+
+def remember(value: bytes, now: float) -> None:
+    try:
+        got = parse(value)
+    except Exception:               # a message we can't read is counted, never allowed to stop the reader
+        got = None
+    with LOCK:
+        STATUS['messages'] += 1
+        STATUS['lastMessageAt'] = now
+        if got == 'other':
+            STATUS['otherMessages'] += 1
+        elif got is None:
+            STATUS['unreadable'] += 1
+        elif got[0] == 'delete':
+            STORE.pop(got[1], None)
+            STATUS['deleted'] += 1
+        else:
+            STORE.pop(got[1], None)            # re-inserted at the end: newest last, oldest trimmed first
+            STORE[got[1]] = got[2]
+            STATUS['trainsUpdated'] += 1
+            if len(STORE) > MAX_TRAINS:
+                for k in list(STORE)[:len(STORE) - MAX_TRAINS]:
+                    STORE.pop(k, None)
+
+
+def tidy(today: str) -> None:
+    """Keep only yesterday's, today's and tomorrow's trains."""
+    d = datetime.strptime(today, '%Y-%m-%d')
+    keep = {(d + timedelta(days=n)).strftime('%Y-%m-%d') for n in KEEP_DAYS}
+    with LOCK:
+        for k in [k for k in STORE if k[-10:] not in keep]:
+            STORE.pop(k, None)
+
+
+def known(uid: str, day: str) -> bool:
+    return bool(uid) and f'{uid}|{day}' in STORE
+
+
+def rows_for(uid: str, day: str, now: float) -> list:
+    """The box lines for one train (empty if the feed hasn't told us about it)."""
+    if not uid:
+        return []
+    with LOCK:
+        text = STORE.get(f'{uid}|{day}')
+    if not text:
+        return []
+    info = json.loads(text)
+    legs = info.get('legs') or []
+    if not legs:
+        return []
+    leg = next((lg for lg in legs if lg[0] <= now <= lg[1]), None)       # the leg it is on now
+    if leg is None:
+        before = [lg for lg in legs if lg[0] <= now]
+        leg = before[-1] if before else legs[0]
+    sets = leg[3]
+    cars = [c for s in sets for c in s[1]]
+    if not cars:
+        return []
+    rows = []
+
+    def add(label, value, more=False):
+        if value not in ('', None):
+            rows.append({'label': label, 'value': str(value)[:120], **({'more': True} if more else {})})
+    seated = [c for c in cars if c[2] > 0]
+    carriages = len(seated) if seated else len([c for c in cars if not c[5]])
+    add('Carriages', carriages or '')
+    add('Seats', sum(c[2] for c in cars) or '')
+    speeds = [c[3] for c in cars if c[3] > 0]
+    add('Top speed', f'{min(speeds)} mph' if speeds else '')
+    for n, s in enumerate(sets, 1):
+        line = ' · '.join(f'{c[0]} {c[1]}'.strip() for c in s[1] if c[0] or c[1])
+        label = f'Set {n} carriages' if len(sets) > 1 else 'Carriages in order'
+        while line:
+            add(label, line[:120], True)
+            line = line[120:].lstrip(' ·')
+    add('Livery code', ', '.join(dict.fromkeys(c[4] for c in cars if c[4])), True)
+    add('Diagram', leg[2], True)
+    faults = info.get('f') or {}
+    mine = [faults[c[0]] for c in cars if c[0] in faults]
+    if mine:
+        total = sum(f[0] for f in mine)
+        said = '; '.join(dict.fromkeys(f[1] for f in mine if f[1]))
+        add('Recorded faults', f'{total}' + (f' · {said}' if said else ''), True)
+    add('Formation from', "The train company's allocation (can change on the day)", True)
+    return rows
+
+
+# ------------------------------------------------------------------ keeping our place, and the reading loop
+def save(path: Path, force: bool = False) -> None:
+    now = time.time()
+    if not force and now - STATUS['savedAt'] < SAVE_EVERY:
+        return
+    with LOCK:
+        data = {'version': VERSION, 'topic': TOPIC, 'savedAt': now, 'offsets': dict(OFFSETS), 'trains': dict(STORE)}
+        STATUS['savedAt'] = now
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(json.dumps(data, separators=(',', ':')), encoding='utf-8')
+    tmp.replace(path)
+
+
+def restore(path: Path) -> int:
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return 0
+    if data.get('topic') != TOPIC:
+        return 0
+    with LOCK:
+        OFFSETS.update({int(k): int(v) for k, v in (data.get('offsets') or {}).items()})
+        STORE.update({k: v for k, v in (data.get('trains') or {}).items() if isinstance(v, str)})
+        STATUS['restored'] = len(STORE)
+    return len(STORE)
+
+
+def session(path: Path, today) -> None:
+    host, port = BROKER.rsplit(':', 1)
+    boot = Broker(host, int(port))
+    links = {}
+    try:
+        parts = boot.metadata(TOPIC)
+        if not parts:
+            raise KafkaError('no-partitions')
+        with LOCK:
+            missing = [p for p in parts if p not in OFFSETS]
+        if missing:
+            since = boot.offsets(TOPIC, missing, int((time.time() - FIRST_START_LOOKBACK) * 1000))
+            newest = boot.offsets(TOPIC, missing, -1)
+            with LOCK:
+                for p in missing:
+                    OFFSETS[p] = since.get(p, -1) if since.get(p, -1) >= 0 else newest.get(p, 0)
+        with LOCK:
+            STATUS.update(connected=True, lastError='', partitions=len(parts))
+        print(f'Train units: reading {len(parts)} part(s) of the allocation feed', flush=True)
+        refreshed, tidied = time.time(), ''
+        while True:
+            by_leader = {}
+            for p, where in parts.items():
+                by_leader.setdefault(where, []).append(p)
+            for where, plist in by_leader.items():
+                link = links.get(where)
+                if link is None:
+                    link = links[where] = Broker(where[0], where[1], boot.v) if where != (host, int(port)) else boot
+                with LOCK:
+                    want = {p: OFFSETS.get(p, 0) for p in plist}
+                got = link.fetch(TOPIC, want, wait_ms=5000 if len(by_leader) == 1 else 1000)
+                for p, (err, data) in got.items():
+                    if err == 1:              # we were too far behind and the feed has dropped that history
+                        oldest = link.offsets(TOPIC, [p], -2)
+                        with LOCK:
+                            OFFSETS[p] = oldest.get(p, 0)
+                        continue
+                    if err in (6, 3, 74, 75):  # the topic moved between servers: look again
+                        refreshed = 0
+                        continue
+                    if err:
+                        raise KafkaError(f'read-error-{err}')
+                    msgs, nxt = records(data, want[p])
+                    now = time.time()
+                    for _, value in msgs:
+                        remember(value, now)
+                    with LOCK:
+                        OFFSETS[p] = max(OFFSETS.get(p, 0), nxt)
+            day = today()
+            if day != tidied:
+                tidy(day)
+                tidied = day
+            save(path)
+            if time.time() - refreshed > 600:
+                parts = boot.metadata(TOPIC) or parts
+                refreshed = time.time()
+    finally:
+        for link in set(links.values()) | {boot}:
+            link.close()
+        with LOCK:
+            STATUS['connected'] = False
+
+
+def loop(data_dir: Path, today) -> None:
+    """Runs for ever in its own thread (only started when the login is set up)."""
+    path = data_dir / 'train-units.json'
+    restore(path)
+    tidy(today())
+    wait = 30
+    while True:
+        try:
+            session(path, today)
+            wait = 30
+        except LoginRefused:
+            with LOCK:
+                STATUS['lastError'] = 'login-refused'
+                STATUS['loginRefusals'] += 1
+            wait = 600                     # check the three details in sudo tpa-setup; we try again every 10 min
+        except Exception as exc:           # never take the train layer down
+            with LOCK:
+                STATUS['lastError'] = (type(exc).__name__ + ': ' + str(exc))[:80]
+            wait = min(300, wait * 2)
+        try:
+            save(path, force=True)
+        except OSError:
+            pass
+        time.sleep(wait)
+
+
+def status() -> dict:
+    with LOCK:
+        out = {'version': VERSION, 'configured': CONFIGURED, 'trainsKnown': len(STORE), **STATUS}
+    out['lastMessageAt'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(out['lastMessageAt'])) \
+        if out['lastMessageAt'] else None
+    out['savedAt'] = round(out['savedAt'])
+    return out
