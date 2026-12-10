@@ -34,7 +34,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 from pathlib import Path
 
-VERSION = '1.9.2'   # 1.9.2 (Rob 20:26): start points asked of each part's own server; how much the feed holds; 1.9.1 (9 Dec 2026, real 1J41 message): units combined by time, splits/joins, no ZZ/design codes; 1.9.0 (Rob 9 Dec 2026, Group A): unit numbers, allocated class, find a unit, carriage strip, history; 1.8.2 (9 Dec 2026): a message listing no units clears that train (type 9002); 1.8.1 (9 Dec 2026, first live run: 115 of 1133 unreadable): say WHY, keep a few examples
+VERSION = '1.9.3'   # 1.9.3 (Rob 10 Dec 2026, 1K14): a unit listed stretch by stretch stays on at the stops between; 1.9.2 (Rob 20:26): start points asked of each part's own server; how much the feed holds; 1.9.1 (9 Dec 2026, real 1J41 message): units combined by time, splits/joins, no ZZ/design codes; 1.9.0 (Rob 9 Dec 2026, Group A): unit numbers, allocated class, find a unit, carriage strip, history; 1.8.2 (9 Dec 2026): a message listing no units clears that train (type 9002); 1.8.1 (9 Dec 2026, first live run: 115 of 1133 unreadable): say WHY, keep a few examples
 BROKER = (os.environ.get('TPA_RAIL_CONSIST_BROKER') or 'pkc-z3p1v0.europe-west2.gcp.confluent.cloud:9092').strip()
 TOPIC = (os.environ.get('TPA_RAIL_CONSIST_TOPIC') or 'prod-1033-Passenger-Train-Allocation-and-Consist-1_0').strip()
 USER = (os.environ.get('TPA_RDM_CONSIST_USER') or '').strip()
@@ -732,6 +732,22 @@ def _allocs(info: dict) -> list:
     return out
 
 
+SAME_UNIT_GAP = 3600     # 1.9.3: a unit listed again on the same train within this long never left it
+
+
+def _plan(info: dict) -> list:
+    """1.9.3 (Rob 10 Dec 2026, 1K14 Hull-Liverpool): some companies list the same unit stretch by stretch (Hull-Leeds
+    10:57, Leeds 11:00-Huddersfield...). Those gaps are the train standing at a station, not the unit leaving it, so each
+    stretch is held until the same unit's next one starts. A unit that is not listed again really does come off."""
+    al = [list(x) for x in _allocs(info)]
+    for x in al:
+        if x[6]:
+            nxt = min((y[0] for y in al if y[6] == x[6] and y[0] >= x[1]), default=None)
+            if nxt is not None and nxt - x[1] <= SAME_UNIT_GAP:
+                x[1] = nxt
+    return al
+
+
 def _formation(al: list, now: float) -> list:
     """1.9.1: the units on the train at 'now', in order: every allocation whose stretch covers now. Before it starts:
     what it starts with; after it ends: what it ended with."""
@@ -792,7 +808,7 @@ def brief(uid: str, day: str, now: float):
     hit = BRIEF.get(key)
     if hit and hit[0] is text and hit[2] <= now < hit[3]:
         return hit[1]
-    al = _allocs(json.loads(text))
+    al = _plan(json.loads(text))
     if not al:
         return None
     on = _formation(al, now)
@@ -819,7 +835,7 @@ def save_history(today: str) -> None:
     for key, text in items:
         try:
             info = json.loads(text)
-            al = _allocs(info)
+            al = _plan(info)
             if not al:
                 continue
             moments = sorted({x[0] for x in al})
@@ -875,7 +891,7 @@ def rows_for(uid: str, day: str, now: float, place=None) -> list:
     if not text:
         return []
     info = json.loads(text)
-    al = _allocs(info)
+    al = _plan(info)
     if not al:
         return []
     on = _formation(al, now)                                  # 1.9.1: every unit on it now (not one stretch at a time)
@@ -894,17 +910,23 @@ def rows_for(uid: str, day: str, now: float, place=None) -> list:
     add('Top speed', f'{min(speeds)} mph' if speeds else '')
     # 1.9.1 (Rob: "where it splits"): units that come off or join part way, with the place, from the train company's plan
     start_at, end_at = min(x[0] for x in al), max(x[1] for x in al)
+    changes = set()                                           # 1.9.3: in time order, each said once
     for x in al:
         n = _count(x[5])
         what = f"{n} carriage{'s' if n != 1 else ''}" + (f' (unit {x[6]})' if x[6] else '')
-        if x[1] < end_at and x[8] and x[8] != info.get('d'):
+        same = [y for y in al if y is not x and x[6] and y[6] == x[6]]
+        stays = any(y[0] <= x[1] < y[1] for y in same)         # 1.9.3: its next stretch carries straight on
+        was_on = any(y[0] < x[0] <= y[1] for y in same)
+        if x[1] < end_at and not stays and x[8] and x[8] != info.get('d'):
             where = name(x[8])
             if where:
-                add('Splits', f"At {where} ({_clock(x[1])}): {what} come off"[:120])
-        if x[0] > start_at and x[7] and x[7] != info.get('o'):
+                changes.add((x[1], 'Splits', f"At {where} ({_clock(x[1])}): {what} come off"[:120]))
+        if x[0] > start_at and not was_on and x[7] and x[7] != info.get('o'):
             where = name(x[7])
             if where:
-                add('Joins', f"At {where} ({_clock(x[0])}): {what} join"[:120])
+                changes.add((x[0], 'Joins', f"At {where} ({_clock(x[0])}): {what} join"[:120]))
+    for _, label, value in sorted(changes, key=lambda c: (c[0], c[1] == 'Joins', c[2])):
+        add(label, value)
     add('Units', ' + '.join(x[6] for x in on if x[6]), True)      # 1.9.0 (Rob: unit numbers)
     for n, x in enumerate(on, 1):
         line = ' · '.join(f'{c[0]} {c[1]}'.strip() for c in x[5] if c[0] or c[1])

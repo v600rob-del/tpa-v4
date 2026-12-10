@@ -308,6 +308,38 @@ class Units(unittest.TestCase):
         self.assertEqual(c.brief('G89278', self.day, self.now)['cars'], 4)
         self.assertEqual(c.brief('G89278', self.day, self.now + 1800)['cars'], 2)    # the cached answer moves on at Bradford
 
+    def stretches(self, c, rows, uid='C11111'):
+        """A saved train from (unit, position, from, to, start, end) rows, times in minutes from now."""
+        al = [[self.now + a * 60, self.now + b * 60, 'TP1', pos, '185', [[f'{unit}{n}', '', 50, 100, '', 0] for n in range(3)],
+               unit, frm, to] for unit, pos, frm, to, a, b in rows]
+        c.STORE[f'{uid}|{self.day}'] = json.dumps({'v': 2, 'h': '1K14', 'al': al, 'f': {}, 'o': 'HULL', 'd': 'LVRPLSH'})
+        names = {'LEEDS': 'Leeds', 'HDRSFLD': 'Huddersfield', 'MNCRVIC': 'Manchester Victoria', 'HULL': 'Hull'}
+        return lambda mins: [(r['label'], r['value']) for r in c.rows_for(uid, self.day, self.now + mins * 60, names.get)]
+
+    def test_1K14_units_listed_stretch_by_stretch_never_left(self):
+        # 1.9.3 (Rob 10 Dec 2026, "Does this report correctly?"): 185131 + 185121 Hull-Liverpool all the way, listed as four
+        # stretches with the station stops as gaps; the box said both came off and joined again at each one
+        legs = [('HULL', 'LEEDS', -11, 43), ('LEEDS', 'HDRSFLD', 46, 65), ('HDRSFLD', 'MNCRVIC', 67, 97), ('MNCRVIC', 'LVRPLSH', 99, 140)]
+        c = self.consist()
+        at = self.stretches(c, [(u, p, *leg) for leg in legs for p, u in ((1, '185131'), (2, '185121'))])
+        for mins in (0, 44, 50, 66, 98, 120):                     # moving and standing at each station
+            rows = at(mins)
+            self.assertFalse([r for r in rows if r[0] in ('Splits', 'Joins')], rows)
+            self.assertIn(('Carriages', '6'), rows)
+            self.assertEqual(c.brief('C11111', self.day, self.now + mins * 60)['cars'], 6)
+
+    def test_real_split_and_join_among_stretches_still_said(self):
+        # 185121 really comes off at Leeds, 185140 really joins at Huddersfield; 185131 is on throughout
+        c = self.consist()
+        at = self.stretches(c, [('185131', 1, 'HULL', 'LEEDS', -11, 43), ('185121', 2, 'HULL', 'LEEDS', -11, 43),
+                                ('185131', 1, 'LEEDS', 'HDRSFLD', 46, 65), ('185131', 1, 'HDRSFLD', 'LVRPLSH', 67, 140),
+                                ('185140', 2, 'HDRSFLD', 'LVRPLSH', 67, 140)])
+        said = [r for r in at(0) if r[0] in ('Splits', 'Joins')]
+        self.assertEqual([r[0] for r in said], ['Splits', 'Joins'])
+        self.assertTrue(said[0][1].startswith('At Leeds') and 'unit 185121' in said[0][1], said)
+        self.assertTrue(said[1][1].startswith('At Huddersfield') and 'unit 185140' in said[1][1], said)
+        self.assertEqual([c.brief('C11111', self.day, self.now + m * 60)['cars'] for m in (0, 44, 50, 70)], [6, 3, 3, 6])
+
     def test_trains_saved_by_the_last_version_still_read(self):
         c = self.consist()
         old = json.dumps({'h': '1D23', 'legs': [[self.now - 60, self.now + 600, 'LS1',
