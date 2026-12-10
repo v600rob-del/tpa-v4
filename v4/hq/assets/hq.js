@@ -2713,11 +2713,13 @@ async function busTileFrame(){
 // as the old answer gave it, k: [lat, lon] where it reported, x: [s, w, n, e] the stretch it is on, tt: 1 timetable train}.
 // This picks the same trains the old answer did for the same view (viewBox), nearest first, timetable trains filling any
 // room. ?railtiles=0 is the way back; files missing or over a minute old fall back to the old answer by themselves.
-// 4.133.0 (Rob 10 Dec 2026 11:30, trains "sporadic and floaty between points"; TEST ADDRESS ONLY until he approves): with
-// ?trains=2 the street views read the rail engine's new-movement squares a/<row>_<col>.json (rail 1.10.0, movement.py): the
-// same trains, each with where it will be for the next 2.5 minutes ("timed"), made so a new track always agrees with the one
-// before. Not there (meta.ahead missing) or zoomed out: today's squares.
-const RAIL_AHEAD=new URLSearchParams(location.search).get('trains')==='2';
+// 4.133.0 (Rob 10 Dec 2026 11:30, trains "sporadic and floaty between points"): the rail engine's new-movement squares
+// a/<row>_<col>.json (rail 1.10.0, movement.py): the same trains, each with where it will be for the next 2.5 minutes
+// ("timed"), made so a new track always agrees with the one before. Not there (meta.ahead missing): the squares of before.
+// 4.134.0 (Rob 12:39, after trying it on ?trains=2: "thats better"): normal for everyone; ?trains=1 is the way back. Measured
+// live round Canonbury 12:25-12:35, before / new: jumps per 10 train minutes 3.6 / 0, unfinished trains moving 64% / 84%.
+// Used for views up to AHEAD_SPAN tall, so a big screen has it at zoom 12 too (trains are in town bubbles below that).
+const RAIL_AHEAD=new URLSearchParams(location.search).get('trains')!=='1',AHEAD_SPAN=0.7;
 const RAIL_TILES={on:new URLSearchParams(location.search).get('railtiles')!=='0',used:false,last:null,ahead:false};
 window.TPA_RAIL_TILES=()=>({on:RAIL_TILES.on,used:RAIL_TILES.used,last:RAIL_TILES.last,ahead:RAIL_TILES.ahead});   // last: the view, trains and notice of the last read (tests)
 async function railTileFrame(){
@@ -2734,7 +2736,7 @@ async function railTileFrame(){
   if(bubbleSkips('rail'))return frame;   // 4.67.0: in town bubbles
   if(!validNum(meta.maxSpan)||n-s>meta.maxSpan){frame.notice='Zoom in to see trains';RAIL_TILES.last={box:[s,w,n,e],ids:[],notice:frame.notice};return frame;}
   if(meta.notice)frame.notice=String(meta.notice).slice(0,120);
-  const small=n-s<=meta.smallBelowSpan,size=small?meta.small:meta.big,dir=small?(RAIL_AHEAD&&meta.ahead===1?'a':'s'):'b';RAIL_TILES.ahead=dir==='a';   // 4.133.0
+  const ahead=RAIL_AHEAD&&meta.ahead===1&&n-s<=AHEAD_SPAN&&e-w<=AHEAD_SPAN*4,small=ahead||n-s<=meta.smallBelowSpan,size=small?meta.small:meta.big,dir=ahead?'a':small?'s':'b';RAIL_TILES.ahead=ahead;   // 4.133.0
   if(!Array.isArray(size)||!validNum(size[0])||!validNum(size[1])||size[0]<=0||size[1]<=0)throw Error('meta');
   const r0=Math.floor(s/size[0]),r1=Math.floor(n/size[0]),c0=Math.floor(w/size[1]),c1=Math.floor(e/size[1]);
   if((r1-r0+1)*(c1-c0+1)>80)throw Error('too many tiles');

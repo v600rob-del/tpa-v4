@@ -271,11 +271,49 @@ class Published(unittest.TestCase):
         self.assertEqual(self.read(root, 'a')['rail:309B21XX10']['e'], self.read(root, 's')['rail:309B21XX10']['e'])
 
 
+class Start(Published):
+    """1.10.1: the live server had only 580 of 2,062 trains moving over a minute after a restart - plans made before the track
+    map (or the timetable) had loaded were kept until each train's next report."""
+
+    def test_ready_as_soon_as_the_track_map_is(self):
+        rail, root = self.engine(True)
+        rail.STATE['trackLoaded'] = False
+        self.rounds(rail)
+        self.assertNotIn('motion', self.read(root, 'a')['rail:309B21XX10']['e'])
+        rail.STATE['trackLoaded'] = True
+        self.rounds(rail, 3)
+        self.assertEqual(self.read(root, 'a')['rail:309B21XX10']['e']['motion']['mode'], 'timed')
+
+    def test_ready_as_soon_as_the_timetable_is(self):
+        rail, root = self.engine(True)
+        day = rail.uk_today()
+        later = rail.BOOKED.pop(day)
+        self.rounds(rail)
+        short = self.read(root, 'a')['rail:309B21XX10']['e']['motion']['points'][-1]
+        rail.BOOKED[day] = later
+        self.rounds(rail, 3)
+        self.assertEqual(len(rail.stops_of('U00001')), 4)
+        far = self.read(root, 'a')['rail:309B21XX10']['e']['motion']['points'][-1]
+        self.assertGreater(far[1] - short[1], 0.0005)                          # on past Dalston Junction
+
+    def test_stops_stay_past_midnight_until_the_new_timetable_is_in(self):
+        rail, _ = self.engine(True)
+        day = rail.uk_today()
+        self.assertEqual(len(rail.stops_of('U00001')), 4)
+        rail.BOOKED[day] = {k: v for k, v in rail.BOOKED[day].items() if k != '#stops'}
+        self.assertEqual(len(rail.stops_of('U00001')), 4)
+        rail.BOOKED[day] = {'#stops': {'U00001': 'T52078,1,1;T52074,2,2'}}
+        self.assertEqual(len(rail.stops_of('U00001')), 2)
+
+    test_whole_journey_ahead_in_the_preview_files = test_todays_files_are_exactly_as_they_were = None
+    test_a_fault_in_one_plan_draws_that_train_as_today = None
+
+
 class Page(unittest.TestCase):
-    def test_only_on_the_test_address(self):
+    def test_normal_for_everyone_with_a_way_back(self):
         js = (V4 / 'hq/assets/hq.js').read_text()
-        self.assertIn("const RAIL_AHEAD=new URLSearchParams(location.search).get('trains')==='2';", js)
-        self.assertEqual(len(re.findall(r"RAIL_AHEAD&&meta\.ahead===1\?'a':'s'", js)), 1)
+        self.assertIn("const RAIL_AHEAD=new URLSearchParams(location.search).get('trains')!=='1'", js)
+        self.assertIn("dir=ahead?'a':small?'s':'b'", js)
 
 
 if __name__ == '__main__':

@@ -53,7 +53,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-ENGINE_VERSION = '1.10.0'   # 1.10.0 (Rob 10 Dec 2026 11:30): trains that move like trains, preview files only (movement.py); 1.9.4 (Rob 10 Dec 2026 10:38): Underground lines named, King's not King'S, operator said once; 1.9.3: no false splits/joins when a unit is listed stretch by stretch; 1.9.2: carriages feed diagnostics + start points from the right server; 1.9.1: carriages combined by time, where it splits/joins; 1.9.0 (Rob 9 Dec 2026, Group A preview): units, allocated class, find a unit, carriage strip; 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
+ENGINE_VERSION = '1.10.1'   # 1.10.1 (Rob 10 Dec 2026 12:39 "thats better"): new movement ready as soon as the track map and timetable are; 1.10.0 (Rob 10 Dec 2026 11:30): trains that move like trains, preview files only (movement.py); 1.9.4 (Rob 10 Dec 2026 10:38): Underground lines named, King's not King'S, operator said once; 1.9.3: no false splits/joins when a unit is listed stretch by stretch; 1.9.2: carriages feed diagnostics + start points from the right server; 1.9.1: carriages combined by time, where it splits/joins; 1.9.0 (Rob 9 Dec 2026, Group A preview): units, allocated class, find a unit, carriage strip; 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
 COMPONENT = 'rail'
 CONTRACT = '1.0'
 ATTRIBUTION = ('Trains: contains information of Network Rail Infrastructure Limited (Data Feeds Licence) · platforms © OpenStreetMap contributors · '
@@ -1164,6 +1164,7 @@ def settle_arrivals(now: float) -> None:
 # times (shifted by how late it is), place by place, until the next real report takes over - for up to 20 minutes.
 ONWARD_LIMIT = 20 * 60
 STOPS_CACHE = {}
+STOPS_SRC = {'src': None}      # 1.10.1: the timetable STOPS_CACHE was filled from
 
 
 def uk_midnight(day: str) -> float:
@@ -1272,9 +1273,17 @@ def train_uid(t: dict) -> str:
 
 
 def stops_of(uid: str):
+    # 1.10.1: kept per timetable. A train looked up before the timetable had loaded was remembered as having no stops, and
+    # a new day's timetable never replaced the old day's. (Just after midnight, until the new one is in, the last one stays.)
+    src = (BOOKED.get(uk_today()) or {}).get('#stops')
+    if src and src is not STOPS_SRC['src']:
+        STOPS_CACHE.clear()
+        STOPS_SRC['src'] = src
     got = STOPS_CACHE.get(uid)
     if got is None:
-        text = ((BOOKED.get(uk_today()) or {}).get('#stops') or {}).get(uid, '')
+        if not src:
+            return []
+        text = src.get(uid, '')
         got = []
         for part in text.split(';') if text else []:
             try:
@@ -1371,7 +1380,7 @@ def plan_onwards(t: dict, now: float):
 def movement_sig(t: dict):
     """1.10.0: everything a movement plan is made from; while it is the same, so is the plan."""
     return (t['when'], t['event'], t.get('stanox'), t.get('nstanox'), t.get('run'), t.get('eta'), t['minutes'], t['variation'],
-            t.get('uid'), t['terminated'], t.get('platform'))
+            train_uid(t), t['terminated'], t.get('platform'), id(STOPS_SRC['src']))    # 1.10.1: and the timetable itself
 
 
 def ask_ahead(stops: list, idx) -> None:
@@ -1402,7 +1411,7 @@ def movement_plan(t: dict, now: float):
         nonlocal line, here
         path = ask_route((round(here[0], 5), round(here[1], 5), round(there[0], 5), round(there[1], 5)))
         if path is None:
-            plan.pending = bool(STATE['trackLoaded'])
+            plan.pending = True
             return 'wait'
         if not path:
             return 'none'
@@ -1501,7 +1510,7 @@ def movement_line(path: list) -> list:
 def movement_item(entity: dict, tid: str, t: dict, now: float):
     """1.10.0: (entity drawn by the new movement, [lat, lon] now, box its track covers)."""
     t = dict(t)
-    if t.get('cancelled'):
+    if t.get('cancelled') or not STATE['trackLoaded']:     # 1.10.1: no plans before there is track to make them from
         MOVER.shown.pop(tid, None)
         return entity, (t['lat'], t['lon']), None
     track = MOVER.track(tid, movement_sig(t), lambda: movement_plan(t, now), now)
