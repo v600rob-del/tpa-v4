@@ -296,6 +296,25 @@ class Start(Published):
         far = self.read(root, 'a')['rail:309B21XX10']['e']['motion']['points'][-1]
         self.assertGreater(far[1] - short[1], 0.0005)                          # on past Dalston Junction
 
+    def test_a_station_listed_twice(self):
+        # 1.10.2 (Rob's copy-back 10 Dec 12:52: 17 errors, IndexError): two places on one spot, first in the line or later on
+        for where in (0, 1):
+            rail, root = self.engine(True)
+            day = rail.uk_today()
+            stops = rail.BOOKED[day]['#stops']['U00001'].split(';')
+            code, a, d = stops[where].split(',')
+            stops.insert(where + 1, f'{code}X,{int(d)},{int(d) + 60}')         # the same spot again, leaving a minute later
+            rail.BOOKED[day]['#stops'] = {'U00001': ';'.join(stops)}
+            rail.STATE['tiplocs'][code + 'X'] = rail.STATE['tiplocs'][code]
+            if where == 0:
+                t = rail.STATE['trains']['309B21XX10']
+                t.update(event='ARRIVAL', run=0, nstanox='')
+            r = self.rounds(rail, 4)
+            self.assertEqual(r['newMovement']['errors'], 0, r)
+            plan = rail.movement_plan(dict(rail.STATE['trains']['309B21XX10']), self.clock)
+            leaves = plan.legs[0].t0 if where == 0 else max(w[1] for w in plan.waits[:2])
+            self.assertAlmostEqual(leaves, self.now + (60 if where == 0 else 180), delta=1)
+
     def test_stops_stay_past_midnight_until_the_new_timetable_is_in(self):
         rail, _ = self.engine(True)
         day = rail.uk_today()

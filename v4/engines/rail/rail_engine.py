@@ -53,7 +53,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-ENGINE_VERSION = '1.10.1'   # 1.10.1 (Rob 10 Dec 2026 12:39 "thats better"): new movement ready as soon as the track map and timetable are; 1.10.0 (Rob 10 Dec 2026 11:30): trains that move like trains, preview files only (movement.py); 1.9.4 (Rob 10 Dec 2026 10:38): Underground lines named, King's not King'S, operator said once; 1.9.3: no false splits/joins when a unit is listed stretch by stretch; 1.9.2: carriages feed diagnostics + start points from the right server; 1.9.1: carriages combined by time, where it splits/joins; 1.9.0 (Rob 9 Dec 2026, Group A preview): units, allocated class, find a unit, carriage strip; 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
+ENGINE_VERSION = '1.10.2'   # 1.10.2 (Rob's copy-back 10 Dec 12:52, 17 errors): two timetable places on one spot; 1.10.1 (Rob 10 Dec 2026 12:39 "thats better"): new movement ready as soon as the track map and timetable are; 1.10.0 (Rob 10 Dec 2026 11:30): trains that move like trains, preview files only (movement.py); 1.9.4 (Rob 10 Dec 2026 10:38): Underground lines named, King's not King'S, operator said once; 1.9.3: no false splits/joins when a unit is listed stretch by stretch; 1.9.2: carriages feed diagnostics + start points from the right server; 1.9.1: carriages combined by time, where it splits/joins; 1.9.0 (Rob 9 Dec 2026, Group A preview): units, allocated class, find a unit, carriage strip; 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
 COMPONENT = 'rail'
 CONTRACT = '1.0'
 ATTRIBUTION = ('Trains: contains information of Network Rail Infrastructure Limited (Data Feeds Licence) · platforms © OpenStreetMap contributors · '
@@ -1407,8 +1407,11 @@ def movement_plan(t: dict, now: float):
     line, froms = None, []                                       # froms: the place each stretch set off from
 
     def go(there, t0, t1, starts_, stops_, booked_) -> str:
-        """Adds the stretch from here to there: 'ok', 'wait' (its route is being worked out) or 'none'."""
+        """Adds the stretch from here to there: 'ok', 'wait' (its route is being worked out), 'same' (they are one spot: some
+        timetables list a station twice) or 'none' (no route)."""
         nonlocal line, here
+        if km(here[0], here[1], there[0], there[1]) < 0.025:
+            return 'same'
         path = ask_route((round(here[0], 5), round(here[1], 5), round(there[0], 5), round(there[1], 5)))
         if path is None:
             plan.pending = True
@@ -1416,7 +1419,7 @@ def movement_plan(t: dict, now: float):
         if not path:
             return 'none'
         path = movement_line(path)
-        if line is None:
+        if line is None or not plan.legs:
             line = M.Line(path)
             s0 = 0.0
         else:
@@ -1434,7 +1437,9 @@ def movement_plan(t: dict, now: float):
                 plan.legs[-1] = M.Leg(was.s0, s0, was.t0, was.t1, was.starts, was.stops, was.booked)
                 plan.waits = [(min(w, s0), leave) for w, leave in plan.waits]
         if line.length - s0 < 1.0:
-            return 'none'
+            if not plan.legs:
+                line = None
+            return 'same'
         plan.legs.append(M.Leg(s0, line.length, t0, t1, starts_, stops_, booked_))
         froms.append(here)
         return 'ok'
@@ -1447,7 +1452,7 @@ def movement_plan(t: dict, now: float):
         if got == 'wait':
             ask_ahead(stops, index_of(stops, t['nstanox']) if stops else None)
             return plan
-        if got == 'ok':
+        if got in ('ok', 'same'):
             here = (t['nlat'], t['nlon'])
         else:
             left = t['when']
@@ -1483,7 +1488,7 @@ def movement_plan(t: dict, now: float):
         if got == 'wait':
             ask_ahead(stops, j)
             break
-        if got == 'ok':
+        if got == 'ok' or (got == 'same' and left is None):       # (one spot: its own booked time counts from here)
             here, left = (there[0], there[1]), None
         elif left is None:                                        # no route to that place: straight on to the one after
             left, starts = start, calls
