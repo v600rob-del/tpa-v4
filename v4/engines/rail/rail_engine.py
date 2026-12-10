@@ -53,7 +53,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-ENGINE_VERSION = '1.10.2'   # 1.10.2 (Rob's copy-back 10 Dec 12:52, 17 errors): two timetable places on one spot; 1.10.1 (Rob 10 Dec 2026 12:39 "thats better"): new movement ready as soon as the track map and timetable are; 1.10.0 (Rob 10 Dec 2026 11:30): trains that move like trains, preview files only (movement.py); 1.9.4 (Rob 10 Dec 2026 10:38): Underground lines named, King's not King'S, operator said once; 1.9.3: no false splits/joins when a unit is listed stretch by stretch; 1.9.2: carriages feed diagnostics + start points from the right server; 1.9.1: carriages combined by time, where it splits/joins; 1.9.0 (Rob 9 Dec 2026, Group A preview): units, allocated class, find a unit, carriage strip; 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
+ENGINE_VERSION = '1.11.0'   # 1.11.0 (Rob 10 Dec 2026 13:01 "yes"): the station names people know (data/station-names.csv); 1.10.2 (Rob's copy-back 10 Dec 12:52, 17 errors): two timetable places on one spot; 1.10.1 (Rob 10 Dec 2026 12:39 "thats better"): new movement ready as soon as the track map and timetable are; 1.10.0 (Rob 10 Dec 2026 11:30): trains that move like trains, preview files only (movement.py); 1.9.4 (Rob 10 Dec 2026 10:38): Underground lines named, King's not King'S, operator said once; 1.9.3: no false splits/joins when a unit is listed stretch by stretch; 1.9.2: carriages feed diagnostics + start points from the right server; 1.9.1: carriages combined by time, where it splits/joins; 1.9.0 (Rob 9 Dec 2026, Group A preview): units, allocated class, find a unit, carriage strip; 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
 COMPONENT = 'rail'
 CONTRACT = '1.0'
 ATTRIBUTION = ('Trains: contains information of Network Rail Infrastructure Limited (Data Feeds Licence) · platforms © OpenStreetMap contributors · '
@@ -240,6 +240,16 @@ def clean(text, limit: int) -> str:
     return re.sub(r'[\x00-\x1f\x7f]+', ' ', str(text or '')).strip()[:limit]
 
 
+def load_names(path: Path) -> dict:
+    """1.11.0 (Rob 10 Dec 13:01): STANOX -> the station's own name ("London Victoria", not "Victoria Plat 10 (Tps Use)"), made by
+    tools/build_station_names.py from sure matches only. Missing or damaged: the names as before."""
+    try:
+        with open(path, encoding='utf-8', newline='') as f:
+            return {row['stanox']: clean(row['name'], 60) for row in csv.DictReader(f) if row.get('stanox') and row.get('name')}
+    except (OSError, ValueError, KeyError, csv.Error):
+        return {}
+
+
 def place_case(name: str) -> str:
     """1.9.4: "King'S Cross" -> "King's Cross" (Python's title() puts a capital after an apostrophe)."""
     return re.sub(r"(?<=\w)(['\u2019])S\b", r'\1s', name)
@@ -347,13 +357,21 @@ def build_lookup(corpus_payload: bytes, naptan_payload: bytes) -> dict:
     return stations
 
 
+NAMES = load_names(Path(__file__).resolve().parent / 'data' / 'station-names.csv')
+
+
+def named(stanox: str, name: str) -> str:
+    """1.11.0: the name people know for this place, or the railway's own."""
+    return NAMES.get(stanox) or place_case(name)
+
+
 def load_reference() -> None:
     """Use the cached station list if under 7 days old; otherwise rebuild it."""
     try:
         cached = json.loads(REFERENCE_FILE.read_text(encoding='utf-8'))
         if time.time() - cached.get('builtAt', 0) < REFERENCE_MAX_AGE and len(cached.get('stations', {})) >= 50 and cached.get('tiplocs'):
             with LOCK:
-                STATE['stations'] = {k.zfill(5): (v[0], v[1], place_case(v[2])) for k, v in cached['stations'].items()}   # 1.9.4: lists saved before it too
+                STATE['stations'] = {k.zfill(5): (v[0], v[1], named(k.zfill(5), v[2])) for k, v in cached['stations'].items()}
                 STATE['tiplocs'] = dict(cached['tiplocs'])
                 STATE['referenceError'] = ''
             return
@@ -377,7 +395,7 @@ def load_reference() -> None:
     if len(stations) < 50:
         return _ref_fail('too-few-stations')
     with LOCK:
-        STATE['stations'], STATE['referenceError'] = {k.zfill(5): v for k, v in stations.items()}, ''
+        STATE['stations'], STATE['referenceError'] = {k.zfill(5): (v[0], v[1], named(k.zfill(5), v[2])) for k, v in stations.items()}, ''
         STATE['tiplocs'] = tiplocs
     try:
         DATA.mkdir(parents=True, exist_ok=True)
@@ -408,7 +426,7 @@ def load_timing_points(path: Path = TIMING_POINTS_FILE) -> dict:
                     continue
                 stanox = stanox.zfill(5)   # the feed always sends 5 digits (e.g. Scotland 0xxxx)
                 if re.fullmatch(r'\d{5,6}', stanox) and math.isfinite(lat) and math.isfinite(lon) and 49 < lat < 61 and -9 < lon < 3:
-                    points[stanox] = (lat, lon, place_case(clean(row.get('name'), 60)) or 'a timing point')
+                    points[stanox] = (lat, lon, named(stanox, clean(row.get('name'), 60)) or 'a timing point')
     except OSError:
         return {}
     return points
@@ -487,6 +505,8 @@ def restore_memory() -> int:
         item['uidBy'] = 'place' if item['uidBy'] == 'place' and item['uid'] else ''
         item['day'] = item['day'] if re.fullmatch(r'\d{4}-\d{2}-\d{2}', item['day']) else ''
         item['nname'] = place_case(clean(item['nname'], 60))
+        item['station'] = NAMES.get(item['stanox']) or item['station']          # 1.11.0: trains saved with the old names
+        item['nname'] = NAMES.get(item['nstanox']) or item['nname'] if item['nname'] else ''
         if not (0 < item['run'] <= 120 and 49 < item['nlat'] < 61 and -9 < item['nlon'] < 3):
             item.update(nlat=0.0, nlon=0.0, nname='', run=0)
         if not (now - DROP_AFTER < item['when'] < now + 180 and 49 < item['lat'] < 61 and -9 < item['lon'] < 3):

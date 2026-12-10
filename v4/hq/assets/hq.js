@@ -70,8 +70,13 @@ function busPhoto(reg,onFound,open){const a=PHOTO_ANS.get(reg);if(a)return a.sta
 // 4.108.0 (Rob 26 Nov 17:26-17:28, plane photos): the registration and the type from the box ("Registration", "Aircraft");
 // the server only gives a photo that names that type (photos.PlaneFinder). 4.109.0 (Rob 19:14 "I'm happy with that,
 // switch to everyone"): for everyone; ?planephotos=0 turns them off. Never in Kids.
-// 4.131.0 (Rob 9 Dec 2026): ONLY with ?units=1, a train's box adds its carriages, seats and top speed (rail 1.8.0)
-const UNITS_ON=!KIDS&&new URLSearchParams(location.search).get('units')==='1';
+// 4.131.0 (Rob 9 Dec 2026): a train's box adds its carriages, seats and top speed (rail 1.8.0); 4.132.0: the strip of
+// carriages under it, unit numbers, find a unit. 4.135.0 (Rob 10 Dec 13:01 "yes", after 14 live splits and joins were
+// checked): for everyone; ?units=0 turns them off. Never in Kids.
+const UNITS_ON=!KIDS&&new URLSearchParams(location.search).get('units')!=='0';
+// The strip had never shown: the page dropped each train's carriage count, and it was drawn behind the headcode. Put right, and
+// still only on ?units=1 until Rob has seen it.
+const STRIP_ON=!KIDS&&new URLSearchParams(location.search).get('units')==='1';
 const PLANE_PHOTOS_ON=!KIDS&&new URLSearchParams(location.search).get('planephotos')!=='0';
 function planeAsk(e,d){const rows=Array.isArray(d.rows)?d.rows:[],get=l=>String(rows.find(x=>x&&x.label===l)?.value||'').trim();
   const reg=get('Registration').toUpperCase().replace(/[^A-Z0-9-]/g,'');
@@ -600,7 +605,7 @@ function buildArtwork(e){
   }else{icon.textContent='≋';}
   // 4.132.0 (Rob 9 Dec 2026, preview ?units=1 only): a strip of carriage blocks under a train, longer for longer trains
   // (the train's own picture is front-on, so the strip shows the length); trains the feed hasn't covered have none
-  if(UNITS_ON&&e.component==='rail'&&carsOf(e)){const strip=document.createElement('span');strip.className='cars-strip';
+  if(STRIP_ON&&e.component==='rail'&&carsOf(e)){const strip=document.createElement('span');strip.className='cars-strip';
     strip.style.width=(Math.min(12,carsOf(e))*4-1)+'px';strip.title=carsOf(e)+' carriages';icon.append(strip);}
   if(e.component==='rail'||e.component==='bus'||e.component==='stations'||(e.component==='stops'&&e.badge)){   // 4.53.0: a stop shows its letter, if it has one
     const badge=document.createElement('span');badge.className='review-route';
@@ -1502,7 +1507,7 @@ function markers(){
     const cls=`vehicle-pin review-pin ${e.component} ${e.quality}${e.component==='air'&&isMilitary(e)?' k-military':''}${e.component==='air'&&isService(e)?' k-'+e.variant.split('-')[0]:''}${isGround(e)?' k-ground':''}${SPOT_ON&&e.component==='air'&&e.spot?' spot spot-'+e.spot:''}${active?' selected-pin':''}${pos.est?' est-pos':''}${searching?' searching':''}${glide?' glide':''}${faceLeft?' face-left':''}`;
     // 4.1.11 (owner 31 Oct 22:08: icons "look weirdish, like they are re rendered. They need to stay
     // the same"): an icon is built once and kept; only an aircraft's existing icon turns to its heading.
-    const art=e.component+'|'+(e.badge||'')+'|'+(e.variant||'')+'|'+e.id+(e.component==='air'?'|'+(planeShape(e)||''):'')+(UNITS_ON&&e.component==='rail'?'|'+carsOf(e):'');   // 4.84.0; 4.132.0 carriages
+    const art=e.component+'|'+(e.badge||'')+'|'+(e.variant||'')+'|'+e.id+(e.component==='air'?'|'+(planeShape(e)||''):'')+(STRIP_ON&&e.component==='rail'?'|'+carsOf(e):'');   // 4.84.0; 4.132.0 carriages
     let pin=pins.get(k);
     if(!pin){const b=document.createElement('button');b.type='button';pin={b,art:''};pins.set(k,pin);markerLayer.append(b);}
     const b=pin.b;pin.e=e;pin.lat=pos.lat;pin.lon=pos.lon;pin.active=active;
@@ -2164,7 +2169,7 @@ const ids=new Set(),entities=[];for(const e of f.entities){if(!e||typeof e.id!==
 // asked trackers to hide them are left out of the public page; the owner's /full page shows them.
 if(e.private===true&&USER_VIEW)continue;
 const p=e.position;if(p!==null&&(!p||!validNum(p.lon)||!validNum(p.lat)||Math.abs(p.lon)>180||Math.abs(p.lat)>90||(p.headingDeg!=null&&(!validNum(p.headingDeg)||p.headingDeg<0||p.headingDeg>360))))throw Error('Invalid point');const position=p===null?null:{lon:p.lon,lat:p.lat,headingDeg:p.headingDeg??null};
-entities.push({component:id,id:e.id,label:e.label,quality:e.quality,observedAt:e.observedAt,badge:typeof e.badge==='string'&&/^[A-Za-z0-9]{1,8}$/.test(e.badge)?e.badge:null,variant:typeof e.variant==='string'&&/^[a-z0-9-]{1,30}$/.test(e.variant)?e.variant:null,private:e.private===true,position,motion:checkMotion(e.motion,position),...(id==='air'&&typeof e.typeCode==='string'&&/^[A-Z0-9]{2,4}$/.test(e.typeCode)?{typeCode:e.typeCode}:{}),...(id==='air'&&Number.isInteger(e.altFt)&&e.altFt>=0&&e.altFt<=60000?{altFt:e.altFt}:{}),...(id==='air'&&SPOT_GROUPS.includes(e.spot)?{spot:e.spot,spotWhy:typeof e.spotWhy==='string'?e.spotWhy.replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,60):''}:{}),...(id==='air'&&Array.isArray(e.recent)?{recent:checkRecent(e.recent)}:{})});/* 4.84.0: type code and height, checked */}
+entities.push({component:id,id:e.id,label:e.label,...(id==='rail'&&carsOf(e)?{cars:e.cars}:{}),quality:e.quality,observedAt:e.observedAt,badge:typeof e.badge==='string'&&/^[A-Za-z0-9]{1,8}$/.test(e.badge)?e.badge:null,variant:typeof e.variant==='string'&&/^[a-z0-9-]{1,30}$/.test(e.variant)?e.variant:null,private:e.private===true,position,motion:checkMotion(e.motion,position),...(id==='air'&&typeof e.typeCode==='string'&&/^[A-Z0-9]{2,4}$/.test(e.typeCode)?{typeCode:e.typeCode}:{}),...(id==='air'&&Number.isInteger(e.altFt)&&e.altFt>=0&&e.altFt<=60000?{altFt:e.altFt}:{}),...(id==='air'&&SPOT_GROUPS.includes(e.spot)?{spot:e.spot,spotWhy:typeof e.spotWhy==='string'?e.spotWhy.replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,60):''}:{}),...(id==='air'&&Array.isArray(e.recent)?{recent:checkRecent(e.recent)}:{})});/* 4.84.0: type code and height, checked */}
 // 4.0.10 optional extras: a short notice, and a see-through picture layer served
 // only from this socket's own same-origin tile path. Anything else is ignored.
 const notice=typeof f.notice==='string'?f.notice.slice(0,120):'';

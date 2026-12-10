@@ -31,3 +31,12 @@ commit of 2024-08-15). Contains public sector information licensed under the
 Open Government Licence v3.0 (Network Rail Infrastructure Limited).
 Changes made: track pieces joined at shared ends (3 m), simplified to within
 8 m of the original line, converted from British National Grid to WGS84.
+
+station-names.csv - the station names people know (engine 1.11.0)
+================================================================
+Built by ../tools/build_station_names.py. Which reporting place (STANOX) is
+which station (CRS): Network Rail CORPUS, OGL v3.0, by way of the YA TIPLOC
+list above (same commit). Names: the departure boards' station list,
+../../stations/stations.json - (c) David Wheatley, Trainline EU and
+contributors, Open Database Licence 1.0; eleven names corrected (see BETTER
+in the tool). This derived file is shared under the ODbL 1.0.

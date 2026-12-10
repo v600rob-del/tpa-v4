@@ -1,0 +1,2609 @@
+stanox,crs,name
+01001,THS,Thurso
+01005,WCK,Wick
+01008,GGJ,Georgemas Junction
+01009,SCT,Scotscalder
+01010,ABC,Altnabreac
+01012,FRS,Forsinard
+01013,KBC,Kinbrace
+01015,KIL,Kildonan
+01016,HMS,Helmsdale
+01021,BRA,Brora
+01023,DNO,Dunrobin Castle
+01024,GOL,Golspie
+01027,ROG,Rogart
+01031,LRG,Lairg
+01035,INH,Invershin
+01037,CUA,Culrain
+01041,ARD,Ardgay
+01044,TAI,Tain
+01047,FRN,Fearn
+01053,IGD,Invergordon
+01058,ASS,Alness
+01071,KYL,Kyle of Lochalsh
+01072,DRN,Duirinish
+01073,PLK,Plockton
+01074,DCG,Duncraig
+01075,STF,Stromeferry
+01076,ATT,Attadale
+01077,STC,Strathcarron
+01078,ACH,Achnashellach
+01079,ACN,Achnasheen
+01081,AAT,Achanalt
+01082,LCC,Lochluichart
+01083,GVE,Garve
+01089,BEL,Beauly
+01091,DIN,Dingwall
+01094,MOO,Muir of Ord
+01100,INV,Inverness
+01101,CBD,Conon Bridge
+01125,NRN,Nairn
+01127,FOR,Forres
+01138,CAG,Carrbridge
+01144,AVM,Aviemore
+01147,KIN,Kingussie
+01151,NWR,Newtonmore
+01154,DLW,Dalwhinnie
+02007,ELG,Elgin
+02015,KEH,Keith
+02021,HNT,Huntly
+02029,INS,Insch
+02031,INR,Inverurie
+02039,KTR,Kintore
+02042,DYC,Dyce
+02071,ABD,Aberdeen
+02109,PLN,Portlethen
+02113,STN,Stonehaven
+03001,LAU,Laurencekirk
+03014,MTS,Montrose
+03023,ARB,Arbroath
+03031,CAN,Carnoustie
+03032,GOF,Golf Street
+03038,BYL,Barry Links
+03039,MON,Monifieth
+03040,BSI,Balmossie
+03041,BYF,Broughty Ferry
+03054,DEE,Dundee
+03067,ING,Invergowrie
+03101,BLA,Blair Atholl
+03102,PIT,Pitlochry
+03106,DKD,Dunkeld & Birnam
+03140,PTH,Perth
+03153,GLE,Gleneagles
+03161,DBL,Dunblane
+03165,BEA,Bridge of Allan
+03203,LEU,Leuchars
+03205,CUP,Cupar
+03207,SPF,Springfield
+03221,LDY,Ladybank
+03226,MNC,Markinch
+03241,GLT,Glenrothes with Thornton
+03248,CDD,Cardenden
+03249,LCG,Lochgelly
+03256,COW,Cowdenbeath
+03272,KDY,Kirkcaldy
+03283,KGH,Kinghorn
+03291,BTS,Burntisland
+03295,AUR,Aberdour
+03298,DAG,Dalgety Bay
+03319,DFL,Dunfermline Queen Margaret
+03321,DFE,Dunfermline City
+03323,ROS,Rosyth
+03331,INK,Inverkeithing
+03338,NQU,North Queensferry
+03375,ALO,Alloa
+03401,STG,Stirling
+04010,BHG,Bathgate
+04025,LSN,Livingston North
+04028,UHA,Uphall
+04039,EDP,Edinburgh Park
+04086,FLD,Fauldhouse
+04088,BRC,Breich
+04090,ADW,Addiewell
+04101,WCL,West Calder
+04102,LVG,Livingston South
+04105,SLA,Slateford
+04112,KKN,Kirknewton
+04114,CUH,Curriehill
+04116,WTA,Wester Hailes
+04118,KGE,Kingsknowe
+04201,DAM,Dalmeny
+04211,SGL,South Gyle
+04235,HYM,Haymarket
+04303,EDB,Edinburgh Waverley
+04304,EGY,Edinburgh Gateway
+04635,BSU,Brunstane
+04709,EKB,Eskbank
+04710,GBG,Gorebridge
+04711,NEG,Newtongrange
+04712,SFI,Shawfair
+04713,SOI,Stow
+04714,TWB,Tweedbank
+04715,GAL,Galashiels
+04718,NEW,Newcraighall
+04803,MUB,Musselburgh
+04809,WAF,Wallyford
+04811,PST,Prestonpans
+04817,LND,Longniddry
+04821,DRM,Drem
+04824,NBW,North Berwick
+04827,DUN,Dunbar
+05009,LBT,Larbert
+05037,CMO,Camelon
+05041,FKG,Falkirk Grahamston
+05109,FKK,Falkirk High
+05111,PMT,Polmont
+05119,LIN,Linlithgow
+06001,MLG,Mallaig
+06002,MRR,Morar
+06004,ARG,Arisaig
+06005,BSL,Beasdale
+06006,LCL,Lochailort
+06008,GLF,Glenfinnan
+06009,LCS,Locheilside
+06010,CPA,Corpach
+06013,BNV,Banavie
+06014,LHE,Loch Eil Outward Bound
+06025,FTW,Fort William
+06027,SBR,Spean Bridge
+06028,RYB,Roy Bridge
+06029,TUL,Tulloch
+06031,CRR,Corrour
+06035,RAN,Rannoch
+06037,BRO,Bridge of Orchy
+06039,UTY,Upper Tyndrum
+06041,OBN,Oban
+06046,CON,Connel Ferry
+06048,TAY,Taynuilt
+06050,FOC,Falls of Cruachan
+06051,LHA,Loch Awe
+06053,DAL,Dalmally
+06055,TYL,Tyndrum Lower
+06058,CNR,Crianlarich
+06059,AUI,Ardlui
+06101,ART,Arrochar & Tarbet
+06105,GCH,Garelochhead
+06108,HLU,Helensburgh Upper
+06109,HLC,Helensburgh Central
+06111,CGD,Craigendoran
+06113,CDR,Cardross
+06121,BHC,Balloch Central
+06123,ALX,Alexandria
+06125,RTN,Renton
+06134,DLR,Dalreoch
+06136,DBC,Dumbarton Central
+06137,DBE,Dumbarton East
+06203,BWG,Bowling
+06205,KPT,Kilpatrick
+06211,DMR,Dalmuir
+06215,SIN,Singer
+06217,DMY,Drumry
+06219,DMC,Drumchapel
+06221,WES,Westerton
+06222,ANL,Anniesland
+06230,KVD,Kelvindale
+06233,MYH,Maryhill
+06236,SUM,Summerston
+06239,GSC,Gilshochill
+06242,PPK,Possilpark & Parkhouse
+06245,ASF,Ashfield
+06301,MLN,Milngavie
+06303,HLF,Hillfoot
+06305,BRN,Bearsden
+06345,CYK,Clydebank
+06347,YOK,Yoker
+06350,GRS,Garscadden
+06351,SCH,Scotstounhill
+06352,JOR,Jordanhill
+06354,HYN,Hyndland
+06359,PTK,Partick
+06365,CHC,Charing Cross (Glasgow)
+06399,GLQ,Glasgow Queen Street
+06401,GLQ,Glasgow Queen Street
+06443,BBG,Bishopbriggs
+06454,LNZ,Lenzie
+06457,CRO,Croy
+06502,GRH,Gartcosh
+06503,SPS,Stepps
+06521,SPR,Springburn
+06523,BNL,Barnhill
+06524,RRN,Robroyston
+06525,AXP,Alexandra Parade
+06527,DST,Duke Street
+06600,HST,High Street
+06701,BLG,Bellgrove
+06706,CAY,Carntyne
+06707,SLS,Shettleston
+06710,GAR,Garrowhill
+06712,EST,Easterhouse
+06714,BAI,Blairhill
+07001,WMS,Wemyss Bay
+07004,INP,Inverkip
+07005,BCN,Branchton
+07006,WNL,Whinhill
+07009,DFR,Drumfrochar
+07011,GRK,Gourock
+07012,FTM,Fort Matilda
+07013,GKW,Greenock West
+07015,GKC,Greenock Central
+07023,CDY,Cartsdyke
+07028,BGS,Bogston
+07101,LHW,Lochwinnoch
+07102,HOZ,Howwood
+07103,MIN,Milliken Park
+07105,JHN,Johnstone
+07115,PCN,Paisley Canal
+07116,HKH,Hawkhead
+07118,CKT,Crookston
+07119,MPK,Mosspark
+07124,CKH,Corkerhill
+07127,DUM,Dumbreck
+07128,PTG,Port Glasgow
+07129,WDL,Woodhall
+07130,LGB,Langbank
+07132,BPT,Bishopton
+07136,PYJ,Paisley St James
+07140,PYG,Paisley Gilmour Street
+07150,HLW,Hillington West
+07152,HLE,Hillington East
+07154,CDO,Cardonald
+07224,BRR,Barrhead
+07225,NIT,Nitshill
+07226,PTL,Priesthill & Darnley
+07227,KNS,Kennishead
+07228,PWW,Pollokshaws West
+07229,CMY,Crossmyloof
+07231,EKL,East Kilbride
+07233,GFN,Giffnock
+07235,KGP,Kings Park
+07236,MFL,Mount Florida
+07237,NEI,Neilston
+07238,CCT,Cathcart
+07253,AND,Anderston
+07255,GLC,Glasgow Central
+07257,GLC,Glasgow Central
+07259,AGS,Argyle Street
+07269,BDG,Bridgeton
+07272,DAK,Dalmarnock
+07275,EXG,Exhibition Centre
+07280,RUT,Rutherglen
+07294,CML,Carmyle
+07295,MTV,Mount Vernon
+07296,BIO,Baillieston
+07297,BGI,Bargeddie
+07298,KWD,Kirkwood
+07301,CUB,Cumbernauld
+07303,GRL,Greenfaulds
+07312,CBC,Coatbridge Central
+07323,DRU,Drumgelloch
+07324,ARM,Armadale
+07327,ADR,Airdrie
+07328,BKR,Blackridge
+07329,COA,Coatdyke
+07331,CBS,Coatbridge Sunnyside
+07334,CAC,Caldercruix
+07342,WFF,Whifflet
+07397,HLY,Holytown
+07411,CBL,Cambuslang
+07416,NTN,Newton
+07419,UDD,Uddingston
+07429,BLH,Bellshill
+07430,CEA,Cleland
+07432,CRF,Carfin
+07434,SHS,Shotts
+07436,HTW,Hartwood
+07466,MTH,Motherwell
+07476,AIR,Airbles
+07479,HNC,Hamilton Central
+07480,HNW,Hamilton West
+07486,BLT,Blantyre
+07490,CTE,Chatelherault
+07494,MEY,Merryton
+07496,LRH,Larkhall
+07551,KKH,Kirkhill
+07553,BUI,Burnside
+07555,CFF,Croftfoot
+07561,PTT,Patterton
+07563,WCR,Whitecraigs
+07565,WLM,Williamwood
+07567,MUI,Muirend
+07573,COI,Crosshill
+07575,QPK,Queen's Park (Glasgow)
+07577,PLE,Pollokshields East
+07581,LGS,Langside
+07583,PWE,Pollokshaws East
+07585,SHL,Shawlands
+07587,MAX,Maxwell Park
+07589,PLW,Pollokshields West
+07609,HMY,Hairmyres
+07611,THT,Thorntonhall
+07613,BUS,Busby
+07615,CKS,Clarkston
+07619,THB,Thornliebank
+07906,SDM,Shieldmuir
+07945,WSH,Wishaw
+07955,CLU,Carluke
+07957,LNK,Lanark
+07962,CRS,Carstairs
+07981,LOC,Lockerbie
+08001,GLG,Glengarnock
+08101,DLY,Dalry
+08105,KWN,Kilwinning
+08123,STV,Stevenston
+08125,SLT,Saltcoats
+08198,ASB,Ardrossan South Beach
+08202,WKB,West Kilbride
+08204,ADN,Ardrossan Town
+08208,ADS,Ardrossan Harbour
+08216,FRL,Fairlie
+08221,LAR,Largs
+08401,IRV,Irvine
+08411,BSS,Barassie
+08519,TRN,Troon
+08521,PRA,Prestwick International Airport
+08523,PTW,Prestwick Town
+08605,NOA,Newton-On-Ayr
+08618,AYR,Ayr
+08639,MAY,Maybole
+08645,BRL,Barrhill
+08646,GIR,Girvan
+08701,DNL,Dunlop
+08703,STT,Stewarton
+08704,KLM,Kilmaurs
+08712,KMK,Kilmarnock
+08825,AUK,Auchinleck
+08834,NCK,New Cumnock
+08841,KRK,Kirkconnel
+08845,SQH,Sanquhar
+09022,DMF,Dumfries
+09033,ANN,Annan
+09085,GEA,Gretna Green
+09161,CAR,Carlisle
+09213,DLS,Dalston (Cumbria)
+09221,WGT,Wigton
+09312,PNR,Penrith
+09415,AWT,Armathwaite
+09416,LZB,Lazonby & Kirkoswald
+09418,LGW,Langwathby
+09426,APP,Appleby
+09436,KSW,Kirkby Stephen
+09440,GSD,Garsdale
+09443,DNT,Dent
+09508,RHD,Ribblehead
+09513,HIR,Horton in Ribblesdale
+09521,SET,Settle
+09525,LPR,Long Preston
+09527,HLD,Hellifield
+09529,GGV,Gargrave
+09531,SKI,Skipton
+10021,ASP,Aspatria
+10023,MRY,Maryport
+10026,FLM,Flimby
+10050,WKG,Workington
+10057,HRR,Harrington
+10059,PRN,Parton
+10101,WTH,Whitehaven
+10124,CKL,Corkickle
+10195,BYS,Braystones
+10197,NRT,Nethertown
+10199,SBS,St Bees
+10201,SEL,Sellafield
+10203,SSC,Seascale
+10205,DRI,Drigg
+10206,RAV,Ravenglass for Eskdale
+11001,WDM,Windermere
+11003,SVL,Staveley
+11005,BUD,Burneside
+11007,KEN,Kendal
+11012,OXN,Oxenholme Lake District
+11209,BOC,Bootle (Cumbria)
+11210,SIC,Silecroft
+11211,MLM,Millom
+11215,GNR,Green Road
+11221,FOX,Foxfield
+11223,KBF,Kirkby-In-Furness
+11225,ASK,Askam
+11231,BIF,Barrow-In-Furness
+11261,ROO,Roose
+11271,DLT,Dalton
+11311,ULV,Ulverston
+11331,CAK,Cark
+11341,KBK,Kents Bank
+11401,GOS,Grange-Over-Sands
+11403,ARN,Arnside
+11405,SVR,Silverdale
+11525,CNF,Carnforth
+11561,WNN,Wennington
+11563,BEN,Bentham
+11565,CPY,Clapham (North Yorkshire)
+11567,GIG,Giggleswick
+11611,HHB,Heysham Port
+11701,MCM,Morecambe
+11711,BAR,Bare Lane
+11720,LAN,Lancaster
+12001,BWK,Berwick-Upon-Tweed
+12109,CHT,Chathill
+12112,ALM,Alnmouth
+12115,ACK,Acklington
+12119,WDD,Widdrington
+12124,PEG,Pegswood
+12132,MPT,Morpeth
+12136,CRM,Cramlington
+12719,MAS,Manors
+12931,NCL,Newcastle
+13156,HEW,Heworth
+13299,WRL,Wetheral
+13302,BMP,Brampton (Cumbria)
+13305,HWH,Haltwhistle
+13311,BLL,Bardon Mill
+13313,HDB,Haydon Bridge
+13316,HEX,Hexham
+13318,CRB,Corbridge
+13319,RDM,Riding Mill
+13321,SKS,Stocksfield
+13322,PRU,Prudhoe
+13327,WYM,Wylam
+13403,BLO,Blaydon
+13515,MCE,Metrocentre
+13523,DOT,Dunston
+13571,CLS,Chester-Le-Street
+13702,DHM,Durham
+14003,BNR,Brockley Whins
+14006,EBL,East Boldon
+14008,SEB,Seaburn
+14023,STZ,St Peters
+14031,SUN,Sunderland
+14156,SEA,Seaham
+14225,HPL,Hartlepool
+14239,SEC,Seaton Carew
+15039,BIL,Billingham
+15223,STK,Stockton
+15316,TBY,Thornaby
+15449,MBR,Middlesbrough
+15501,NNT,Nunthorpe
+15502,MTO,Marton
+15503,GYP,Gypsy Lane
+15504,JCH,James Cook University Hospital
+15506,GTA,Great Ayton
+15511,BTT,Battersby
+15512,KLD,Kildale
+15513,COM,Commondale
+15515,DNY,Danby
+15516,LHM,Lealholm
+15517,CSM,Castleton Moor
+15518,GLS,Glaisdale
+15519,EGT,Egton
+15522,GMT,Grosmont
+15524,SLH,Sleights
+15526,RUS,Ruswarp
+15531,WTB,Whitby
+15625,SBK,South Bank
+15661,RCC,Redcar Central
+15664,RCE,Redcar East
+15666,LGK,Longbeck
+15668,MSK,Marske
+15671,SLB,Saltburn
+15701,EAG,Eaglescliffe
+15702,ALW,Allens West
+15711,TEA,Teesside Airport
+15714,DND,Dinsdale
+15826,BIA,Bishop Auckland
+15827,BIA,Bishop Auckland
+15831,SHD,Shildon
+15833,NAY,Newton Aycliffe
+15834,HEI,Heighington
+15846,NRD,North Road
+15866,DAR,Darlington
+15876,YRM,Yarm
+15883,NTR,Northallerton
+16001,THI,Thirsk
+16101,HBP,Hornbeam Park
+16102,HGT,Harrogate
+16109,SBE,Starbeck
+16113,KNA,Knaresborough
+16116,CTL,Cattal
+16118,HMM,Hammerton
+16124,POP,Poppleton
+16201,SCA,Scarborough
+16215,SEM,Seamer
+16232,MLT,Malton
+16416,YRK,York
+16493,ULL,Ulleskelf
+16495,CHF,Church Fenton
+16497,SIE,Sherburn-In-Elmet
+16523,SBY,Selby
+16595,SOM,South Milford
+16602,MIK,Micklefield
+16603,EGF,East Garforth
+16604,GRF,Garforth
+16722,PFR,Pontefract Baghill
+16912,CFD,Castleford
+17008,CEY,Cononley
+17009,SON,Steeton & Silsden
+17011,KEI,Keighley
+17014,CFL,Crossflatts
+17016,BIY,Bingley
+17017,SAE,Saltaire
+17019,BDQ,Bradford Forster Square
+17021,FZH,Frizinghall
+17033,SHY,Shipley
+17038,BLD,Baildon
+17041,MNN,Menston
+17045,BUW,Burley-In-Wharfedale
+17050,APY,Apperley Bridge
+17051,GSY,Guiseley
+17054,BEY,Ben Rhydding
+17055,ILK,Ilkley
+17101,BUY,Burley Park
+17103,HDY,Headingley
+17105,HRS,Horsforth
+17107,WET,Weeton
+17109,PNL,Pannal
+17112,CRG,Cross Gates
+17132,LDS,Leeds
+17140,KLF,Kirkstall Forge
+17143,COT,Cottingley
+17145,MLY,Morley
+17189,WDS,Woodlesford
+17302,GLH,Glasshoughton
+18005,HEL,Hensall
+18008,WBD,Whitley Bridge
+18022,KNO,Knottingley
+18025,PFM,Pontefract Monkhill
+18028,POT,Pontefract Tanshelf
+18031,FEA,Featherstone
+18032,SHC,Streethouse
+18041,NOR,Normanton
+18058,WKK,Wakefield Kirkgate
+18064,OUT,Outwood
+18067,WKF,Wakefield Westgate
+18069,SNA,Sandal & Agbrigg
+18071,FZW,Fitzwilliam
+18077,SES,South Elmsall
+18305,MRP,Moorthorpe
+18402,DRT,Darton
+18437,BTL,Batley
+18438,DEW,Dewsbury
+18439,RVN,Ravensthorpe
+18441,MIR,Mirfield
+18448,SOW,Sowerby Bridge
+18449,HBD,Hebden Bridge
+18451,MYT,Mytholmroyd
+18455,BGH,Brighouse
+18461,LMR,Low Moor
+18464,HFX,Halifax
+18472,DHN,Deighton
+18474,HUD,Huddersfield
+18477,SWT,Slaithwaite
+18479,MSN,Marsden
+18487,LCK,Lockwood
+18488,BBW,Berry Brow
+18489,HOY,Honley
+18492,BHS,Brockholes
+18494,SSM,Stocksmoor
+18496,SPY,Shepley
+18498,DBD,Denby Dale
+18641,BDI,Bradford Interchange
+18651,NPD,New Pudsey
+18654,BLE,Bramley (West Yorkshire)
+19002,FIL,Filey
+19004,HUB,Hunmanby
+19006,BEM,Bempton
+19007,BDT,Bridlington
+19015,NFN,Nafferton
+19016,DRF,Driffield
+19018,HUT,Hutton Cranswick
+19019,ARR,Arram
+19023,BEV,Beverley
+19031,CGM,Cottingham
+19105,HUL,Hull
+19195,HES,Hessle
+19199,FRY,Ferriby
+19211,BUH,Brough
+19213,BMF,Broomfleet
+19215,GBD,Gilberdyke
+19218,EGN,Eastrington
+19221,HOW,Howden
+19224,WRS,Wressle
+20002,GOO,Goole
+20007,SAM,Saltmarshe
+20011,RWC,Rawcliffe
+20014,SNI,Snaith
+20055,TNN,Thorne North
+21001,BAU,Barton-On-Humber
+21004,BAV,Barrow Haven
+21005,NHL,New Holland
+21006,GOX,Goxhill
+21008,TNA,Thornton Abbey
+21011,ULC,Ulceby
+21021,HAB,Habrough
+21027,SLL,Stallingborough
+21031,HLI,Healing
+21033,GCT,Great Coates
+21122,GMB,Grimsby Town
+21134,GMD,Grimsby Docks
+21137,NCE,New Clee
+21141,CLE,Cleethorpes
+21415,BTB,Barnetby
+22061,SCU,Scunthorpe
+22075,ALP,Althorpe
+23003,CWE,Crowle
+23004,TNS,Thorne South
+23022,HFS,Hatfield & Stainforth
+23026,KKS,Kirk Sandall
+23115,BYK,Bentley (South Yorkshire)
+23118,AWK,Adwick
+23421,DON,Doncaster
+23491,RET,Retford
+24003,THC,Thurnscoe
+24004,GOE,Goldthorpe
+24011,BTD,Bolton-On-Dearne
+24108,SWN,Swinton (South Yorks)
+24221,CNS,Conisbrough
+24314,MEX,Mexborough
+24385,BNY,Barnsley
+24799,RMC,Rotherham Central
+25307,CLN,Chapeltown
+25308,ELR,Elsecar
+25309,WOM,Wombwell
+25316,MHS,Meadowhall
+25386,DOD,Dodworth
+25387,SLK,Silkstone Common
+25389,PNS,Penistone
+25701,SHF,Sheffield
+25704,DOR,Dore & Totley
+25711,DRO,Dronfield
+25804,DAN,Darnall
+25824,WDH,Woodhouse
+26001,BGG,Brigg
+26004,KTL,Kirton Lindsey
+26008,GNB,Gainsborough Central
+26104,GBL,Gainsborough Lea Road
+26208,RET,Retford
+26222,WRK,Worksop
+26247,WWL,Whitwell
+26252,SRO,Shireoaks
+26591,KVP,Kiveton Park
+26609,KIV,Kiveton Bridge
+27263,CHD,Chesterfield
+28001,CWD,Creswell
+28003,LAG,Langwith - Whaley Thorns
+28105,SHB,Shirebrook
+29005,BYM,Burnley Manchester Road
+29030,CNE,Colne
+29033,NEL,Nelson
+29036,BRF,Brierfield
+29041,BNC,Burnley Central
+29043,BUB,Burnley Barracks
+29050,RSG,Rose Grove
+29057,HPN,Hapton
+29059,HCT,Huncoat
+29061,ACR,Accrington
+29063,CTW,Church & Oswaldtwistle
+29066,RIS,Rishton
+29143,CLH,Clitheroe
+29144,WHE,Whalley
+29145,LHO,Langho
+29146,RGW,Ramsgreave & Wilpshire
+29150,BBN,Blackburn
+29161,MLH,Mill Hill (Lancs)
+29162,CYT,Cherry Tree
+29163,PLS,Pleasington
+29173,DWN,Darwen
+29175,ENT,Entwistle
+29177,BMC,Bromley Cross
+29179,HID,Hall i' th' Wood
+30021,BPN,Blackpool North
+30027,LAY,Layton
+30033,BPS,Blackpool South
+30034,BPB,Blackpool Pleasure Beach
+30035,SQU,Squires Gate
+30036,SAS,St Annes-On-The-Sea
+30037,AFV,Ansdell & Fairhaven
+30038,LTM,Lytham
+30039,MOS,Moss Side
+30041,PFY,Poulton-Le-Fylde
+30044,KKM,Kirkham & Wesham
+30050,SLW,Salwick
+30120,PRE,Preston
+30133,BMB,Bamber Bridge
+30142,LOH,Lostock Hall
+30153,CSO,Croston
+30155,RUF,Rufford
+30157,BCJ,Burscough Junction
+30162,LEY,Leyland
+30163,EBA,Euxton Balshaw Lane
+30201,BSV,Buckshaw Parkway
+30213,CRL,Chorley
+30221,BLK,Blackrod
+30225,HWI,Horwich Parkway
+30321,ADL,Adlington (Lancashire)
+30330,LOT,Lostock
+31031,TOD,Todmorden
+31033,RCD,Rochdale
+31035,SMB,Smithy Bridge
+31037,LTL,Littleborough
+31039,WDN,Walsden
+31044,CAS,Castleton
+31049,MIH,Mills Hill
+31303,MSO,Moston
+31510,MCV,Manchester Victoria
+31519,SFD,Salford Central
+31521,SLD,Salford Crescent
+31565,CLI,Clifton
+31567,KSL,Kearsley
+31569,FNW,Farnworth
+31613,MSS,Moses Gate
+31620,BON,Bolton
+31739,ECC,Eccles
+31742,PAT,Patricroft
+32000,MAN,Manchester Piccadilly
+32045,ADK,Ardwick
+32050,ABY,Ashburys
+32055,GTO,Gorton
+32056,FRF,Fairfield
+32061,BLV,Belle Vue
+32062,RRB,Ryder Brow
+32063,RDN,Reddish North
+32064,BNT,Brinnington
+32065,BDY,Bredbury
+32107,GNF,Greenfield
+32109,MSL,Mossley (Manchester)
+32111,SYB,Stalybridge
+32115,AHN,Ashton-Under-Lyne
+32210,GUI,Guide Bridge
+32214,HYT,Hyde North
+32216,HYC,Hyde Central
+32218,WLY,Woodley
+32222,FLF,Flowery Field
+32224,NWN,Newton for Hyde
+32226,GDL,Godley
+32230,HTY,Hattersley
+32232,BDB,Broadbottom
+32243,DTG,Dinting
+32250,GLO,Glossop
+32255,HDF,Hadfield
+32516,LVM,Levenshulme
+32517,HTC,Heaton Chapel
+32520,DTN,Denton
+32521,RDS,Reddish South
+32522,BNA,Burnage
+32524,EDY,East Didsbury
+32526,GTY,Gatley
+32527,MAU,Mauldeth Road
+32528,SYA,Styal
+32529,HDG,Heald Green
+32530,MIA,Manchester Airport
+32534,SPT,Stockport
+32538,DVN,Davenport
+32539,WSR,Woodsmoor
+32541,HAZ,Hazel Grove
+32542,MDL,Middlewood
+32543,DSL,Disley
+32544,NMN,New Mills Newtown
+32545,FNV,Furness Vale
+32546,WBR,Whaley Bridge
+32547,CEF,Chapel-En-Le-Frith
+32548,DVH,Dove Holes
+32550,RSH,Rose Hill Marple
+32552,RML,Romiley
+32553,MPL,Marple
+32554,SRN,Strines
+32555,NMC,New Mills Central
+32563,CHU,Cheadle Hulme
+32566,HTH,Handforth
+32568,WML,Wilmslow
+32571,MAC,Macclesfield
+32573,PRB,Prestbury
+32575,ADC,Adlington (Cheshire)
+32577,PYT,Poynton
+32579,BML,Bramhall
+32581,ALD,Alderley Edge
+32583,CEL,Chelford
+33087,MCO,Manchester Oxford Road
+33088,DGT,Deansgate
+33092,MUF,Manchester United Football Club
+33093,TRA,Trafford Park
+33094,HUP,Humphrey Park
+33095,URM,Urmston
+33096,FLI,Flixton
+33097,IRL,Irlam
+33098,CSR,Chassen Road
+34001,CLY,Chinley
+34005,EDL,Edale
+34010,HOP,Hope (Derbyshire)
+34011,BAM,Bamford
+34015,HSG,Hathersage
+34022,GRN,Grindleford
+34201,BUX,Buxton
+35001,SOP,Southport
+35016,MEC,Meols Cop
+35018,BES,Bescar Lane
+35020,NLN,New Lane
+35022,BCB,Burscough Bridge
+35024,HSC,Hoscar
+35026,PBL,Parbold
+35050,APB,Appley Bridge
+35102,GST,Gathurst
+35111,WGW,Wigan Wallgate
+35121,INC,Ince
+35123,HIN,Hindley
+35125,WHG,Westhoughton
+35136,WGN,Wigan North Western
+35139,ATN,Atherton
+35140,HGF,Hag Fold
+35141,DSY,Daisy Hill
+35142,WKD,Walkden
+35144,MSD,Moorside
+35146,SNN,Swinton (Manchester)
+35321,NLW,Newton-Le-Willows
+35325,ERL,Earlestown
+35394,BYN,Bryn
+35395,GSW,Garswood
+35405,SNH,St Helens Central
+35437,WHN,Whiston
+35439,RNH,Rainhill
+35447,LEG,Lea Green
+35449,SHJ,St Helens Junction
+35531,WBQ,Warrington Bank Quay
+35701,RUE,Runcorn East
+35703,FRD,Frodsham
+36001,OMS,Ormskirk
+36005,AUG,Aughton Park
+36011,TWN,Town Green
+36013,MAG,Maghull
+36015,ORN,Old Roan
+36027,AIN,Aintree
+36028,OPK,Orrell Park
+36029,WAO,Walton (Merseyside)
+36040,PEM,Pemberton
+36042,ORR,Orrell
+36044,UPL,Upholland
+36046,RNF,Rainford
+36050,KIR,Kirkby
+36052,FAZ,Fazakerley
+36053,RIL,Rice Lane
+36057,KKD,Kirkdale
+36060,BDL,Birkdale
+36061,HIL,Hillside
+36062,ANS,Ainsdale
+36063,FRE,Freshfield
+36064,FBY,Formby
+36065,HTO,Hightown
+36066,HLR,Hall Road
+36068,BLN,Blundellsands & Crosby
+36069,WLO,Waterloo (Merseyside)
+36070,SFL,Seaforth & Litherland
+36071,BNW,Bootle New Strand
+36072,BOT,Bootle Oriel Road
+36075,BAH,Bank Hall
+36076,SDL,Sandhills
+36078,MRF,Moorfields
+36080,LVC,Liverpool Central
+36082,BRW,Brunswick
+36084,STM,St Michaels
+36086,AIG,Aigburth
+36088,CSG,Cressington
+36091,LPY,Liverpool South Parkway
+36151,LIV,Liverpool Lime Street
+36170,EDG,Edge Hill
+36185,MSH,Mossley Hill
+36187,WSA,West Allerton
+36192,LPY,Liverpool South Parkway
+36501,RUN,Runcorn
+36599,WAV,Wavertree Technology Park
+36602,BGE,Broad Green
+36603,ROB,Roby
+36605,HUY,Huyton
+36611,PSC,Prescot
+36615,ECL,Eccleston Park
+36616,THH,Thatto Heath
+36702,HNX,Hunts Cross
+36703,HGN,Hough Green
+36704,HED,Halewood
+36705,WID,Widnes
+36706,SNK,Sankey for Penketh
+36711,WAC,Warrington Central
+36713,WAW,Warrington West
+36714,PDG,Padgate
+36716,BWD,Birchwood
+36719,GLZ,Glazebrook
+37001,ACB,Acton Bridge
+37005,HTF,Hartford
+37011,WSF,Winsford
+37065,MLD,Mouldsworth
+37067,DLM,Delamere
+37069,CUD,Cuddington
+37073,GBK,Greenbank
+37129,NWI,Northwich
+37209,LTG,Lostock Gralam
+37211,PLM,Plumley
+37221,KNF,Knutsford
+37222,MOB,Mobberley
+37223,ASY,Ashley
+37224,HAL,Hale
+37225,ALT,Altrincham
+37227,NVR,Navigation Road
+38001,WKI,West Kirby
+38004,HYK,Hoylake
+38005,MNR,Manor Road
+38006,MEO,Meols
+38008,MRT,Moreton (Merseyside)
+38009,LSW,Leasowe
+38010,NBN,New Brighton
+38012,BID,Bidston
+38016,WLV,Wallasey Village
+38018,WLG,Wallasey Grove Road
+38031,UPT,Upton
+38033,HSW,Heswall
+38035,NES,Neston
+38151,BKN,Birkenhead North
+38153,BKP,Birkenhead Park
+38157,CNP,Conway Park
+38181,MRF,Moorfields
+38182,LIV,Liverpool Lime Street
+38183,LVC,Liverpool Central
+38184,LVJ,James Street
+38185,BKQ,Birkenhead Hamilton Square
+38200,BKC,Birkenhead Central
+38201,RFY,Rock Ferry
+38202,GNL,Green Lane
+38208,BEB,Bebington
+38210,PSL,Port Sunlight
+38214,SPI,Spital
+38216,BMR,Bromborough Rake
+38218,BOM,Bromborough
+38220,ERA,Eastham Rake
+38302,HOO,Hooton
+38304,CPU,Capenhurst
+38306,BAC,Bache
+38314,LTT,Little Sutton
+38316,OVE,Overpool
+38317,ELP,Ellesmere Port
+38372,SNT,Stanlow & Thornton
+38379,INE,Ince & Elton
+38384,HSB,Helsby
+39005,HWB,Hawarden Bridge
+40001,HHD,Holyhead
+40012,VAL,Valley
+40013,RHO,Rhosneigr
+40015,TYC,Ty Croes
+40017,BOR,Bodorgan
+40030,LPG,Llanfairpwll
+40036,BNG,Bangor (Gwynedd)
+40037,LLF,Llanfairfechan
+40042,PMW,Penmaenmawr
+40045,CNW,Conwy
+40046,LLD,Llandudno
+40047,DGY,Deganwy
+40050,LLJ,Llandudno Junction
+40055,GCW,Glan Conwy
+40057,TLC,Tal-Y-Cafn
+40058,DLG,Dolgarrog
+40059,LWR,Llanrwst
+40060,NLR,North Llanrwst
+40061,BYC,Betws-Y-Coed
+40062,PYP,Pont-Y-Pant
+40063,DWD,Dolwyddelan
+40064,RMB,Roman Bridge
+40066,BFF,Blaenau Ffestiniog
+40071,CWB,Colwyn Bay
+40073,AGL,Abergele & Pensarn
+40076,RHL,Rhyl
+40101,PRT,Prestatyn
+40125,FLN,Flint
+40209,SHT,Shotton
+40320,CTR,Chester
+41016,SHT,Shotton
+41017,HWD,Hawarden
+41019,BCK,Buckley
+41022,PNF,Penyffordd
+41025,HPE,Hope (Flintshire)
+41027,CGW,Caergwrle
+41029,CYB,Cefn-Y-Bedd
+41031,GWE,Gwersyllt
+41111,WXC,Wrexham Central
+41130,WRX,Wrexham General
+41403,RUA,Ruabon
+41407,CRK,Chirk
+42002,GTR,Goostrey
+42004,HCH,Holmes Chapel
+42012,SDB,Sandbach
+42140,CRE,Crewe
+42172,NAN,Nantwich
+42211,WRE,Wrenbury
+42221,WTC,Whitchurch (Shropshire)
+42226,PRS,Prees
+42231,WEM,Wem
+42241,YRT,Yorton
+42412,ASG,Alsager
+43013,CNG,Congleton
+43031,KDG,Kidsgrove
+43044,LPT,Longport
+43211,SOT,Stoke-On-Trent
+43305,WED,Wedgwood
+43306,BRT,Barlaston
+43308,SNE,Stone
+43314,STA,Stafford
+43331,RGL,Rugeley Trent Valley
+43501,LGN,Longton
+43503,BYB,Blythe Bridge
+43605,UTT,Uttoxeter
+44017,SXY,Saxilby
+44038,LCN,Lincoln Central
+44043,MKR,Market Rasen
+44068,HKM,Hykeham
+44073,SWD,Swinderby
+44077,CLM,Collingham
+44093,MGM,Metheringham
+44095,RKT,Ruskington
+44101,ANC,Ancaster
+44105,RAU,Rauceby
+44113,SLR,Sleaford
+44203,HEC,Heckington
+44205,SWE,Swineshead
+44207,HBB,Hubberts Bridge
+44212,BSN,Boston
+44223,TPC,Thorpe Culvert
+44225,WFL,Wainfleet
+44228,HVN,Havenhouse
+44231,SKG,Skegness
+44302,NCT,Newark Castle
+44304,NNG,Newark Northgate
+44421,GRA,Grantham
+44511,BTF,Bottesford
+44514,ELO,Elton & Orston
+44517,ALK,Aslockton
+45008,SMD,Stamford
+45106,PBO,Peterborough
+45201,HUN,Huntingdon
+45402,SNO,St Neots
+45603,SDY,Sandy
+45611,BIW,Biggleswade
+46014,SPA,Spalding
+46138,WLE,Whittlesea
+46206,MCH,March
+46215,MNE,Manea
+46220,KLN,Kings Lynn
+46252,WTG,Watlington
+46255,DOW,Downham Market
+46259,LTP,Littleport
+46261,TTF,Thetford
+46264,BND,Brandon
+46266,LAK,Lakenheath
+46268,SPP,Shippea Hill
+46273,ELY,Ely
+46279,KNE,Kennett
+46301,BSE,Bury St Edmunds
+46401,TRS,Thurston
+46404,ESW,Elmswell
+47004,NMK,Newmarket
+47006,DUL,Dullingham
+47051,WBC,Waterbeach
+47211,CMS,Cambridge South
+47214,CMB,Cambridge North
+47221,CBG,Cambridge
+47239,SED,Shelford
+47242,FXN,Foxton
+47244,STH,Shepreth
+47248,MEL,Meldreth
+47303,WLF,Whittlesford Parkway
+47311,GRC,Great Chesterford
+47321,AUD,Audley End
+47331,NWE,Newport (Essex)
+47335,ESM,Elsenham
+47342,SST,Stansted Mountfitchet
+47344,SSD,Stansted Airport
+47412,BIS,Bishops Stortford
+47521,SAW,Sawbridgeworth
+47603,HWM,Harlow Mill
+47611,HWN,Harlow Town
+47621,RYN,Roydon
+48006,WRN,West Runton
+48007,CMR,Cromer
+48008,SHM,Sheringham
+48009,RNR,Roughton Road
+48010,GNT,Gunton
+48013,NWA,North Walsham
+48016,WRT,Worstead
+48031,HXM,Hoveton & Wroxham
+48033,SAH,Salhouse
+48053,GYM,Great Yarmouth
+48056,ACL,Acle
+48058,LGD,Lingwood
+48066,BYA,Berney Arms
+48104,LWT,Lowestoft
+48120,OUN,Oulton Broad North
+48195,SYT,Somerleyton
+48197,HAD,Haddiscoe
+48201,REE,Reedham (Norfolk)
+48211,CNY,Cantley
+48213,BUC,Buckenham
+48215,BDA,Brundall
+48216,BGA,Brundall Gardens
+48231,NRW,Norwich
+48425,WMD,Wymondham
+48429,SPN,Spooner Row
+48501,ATL,Attleborough
+48511,ECS,Eccles Road
+48521,HRD,Harling Road
+49002,DIS,Diss
+49014,SMK,Stowmarket
+49016,NMT,Needham Market
+49101,OUS,Oulton Broad South
+49103,BCC,Beccles
+49105,BRP,Brampton (Suffolk)
+49107,HAS,Halesworth
+49109,DSM,Darsham
+49118,SAX,Saxmundham
+49119,WCM,Wickham Market
+49121,MES,Melton
+49124,WDB,Woodbridge
+49137,FLX,Felixstowe
+49138,TRM,Trimley
+49145,DBR,Derby Road
+49151,WFI,Westerfield
+49211,IPS,Ipswich
+49302,MNG,Manningtree
+49313,MIS,Mistley
+49321,WRB,Wrabness
+49409,HPQ,Harwich International
+49415,DVC,Dovercourt
+49422,HWC,Harwich Town
+50011,WON,Walton-On-The-Naze
+50014,FRI,Frinton-On-Sea
+50016,KBX,Kirby Cross
+50021,CLT,Clacton-On-Sea
+50024,TLS,Thorpe-Le-Soken
+50025,WEE,Weeley
+50026,GRB,Great Bentley
+50027,ALR,Alresford
+50028,WIV,Wivenhoe
+50030,HYH,Hythe
+50041,CET,Colchester Town
+50049,COL,Colchester
+50105,MKT,Marks Tey
+50107,CWC,Chappel & Wakes Colne
+50109,BUE,Bures
+50111,SUY,Sudbury (Suffolk)
+50113,KEL,Kelvedon
+50204,BTR,Braintree
+50205,BTP,Braintree Freeport
+50206,CES,Cressing
+50208,WNY,White Notley
+50211,WTM,Witham
+50217,HAP,Hatfield Peverel
+50223,CHM,Chelmsford
+50227,INT,Ingatestone
+50301,SMN,Southminster
+50304,BUU,Burnham-On-Crouch
+50305,ALN,Althorne
+50307,NFA,North Fambridge
+50308,SOF,South Woodham Ferrers
+50309,BLB,Battlesbridge
+50311,SOV,Southend Victoria
+50314,PRL,Prittlewell
+50315,SIA,Southend Airport
+50316,RFD,Rochford
+50318,HOC,Hockley
+50321,RLG,Rayleigh
+50324,WIC,Wickford
+50327,BIC,Billericay
+50328,SNF,Shenfield
+50331,BRE,Brentwood
+50333,HRO,Harold Wood
+50334,GDP,Gidea Park
+50391,EMP,Emerson Park
+50392,UPM,Upminster
+50401,RMF,Romford
+50405,CTH,Chadwell Heath
+50412,GMY,Goodmayes
+50417,SVK,Seven Kings
+50423,IFD,Ilford
+50431,MNP,Manor Park
+50435,FOG,Forest Gate
+50438,MYL,Maryland
+51001,SRY,Shoeburyness
+51004,TPB,Thorpe Bay
+51005,SOE,Southend East
+51007,SOC,Southend Central
+51009,WCF,Westcliff
+51011,CHW,Chalkwell
+51013,LES,Leigh-on-Sea
+51014,BEF,Benfleet
+51016,PSE,Pitsea
+51019,BSO,Basildon
+51023,SFO,Stanford-Le-Hope
+51130,ETL,East Tilbury
+51203,TIL,Tilbury Town
+51301,LAI,Laindon
+51305,WHR,West Horndon
+51309,OCK,Ockendon
+51311,GRY,Grays
+51313,CFH,Chafford Hundred
+51344,PFL,Purfleet
+51347,RNM,Rainham (Essex)
+51351,UPM,Upminster
+51402,DDK,Dagenham Dock
+51531,BKG,Barking
+51533,BGV,Barking Riverside
+51541,WGR,Woodgrange Park
+51545,WNP,Wanstead Park
+51547,LER,Leytonstone High Road
+51551,LEM,Leyton Midland Road
+51553,WMW,Walthamstow Queens Road
+51555,BHO,Blackhorse Road
+51558,STO,South Tottenham
+51561,HRY,Harringay Green Lanes
+51563,CRH,Crouch Hill
+51702,HFE,Hertford East
+51707,WAR,Ware
+51711,SMT,St Margarets (Herts)
+51717,RYH,Rye House
+51722,BXB,Broxbourne
+51815,CHN,Cheshunt
+51912,WLC,Waltham Cross
+51913,ENL,Enfield Lock
+51914,BMD,Brimsdown
+51918,PON,Ponders End
+51925,MRW,Meridian Water
+51929,NUM,Northumberland Park (London)
+51931,TOM,Tottenham Hale
+51933,LEB,Lea Bridge
+51940,TEO,Theobalds Grove
+51942,TUR,Turkey Street
+51944,SBU,Southbury
+51946,ENF,Enfield Town
+51947,BHK,Bush Hill Park
+51949,EDR,Edmonton Green
+51950,SLV,Silver Street
+51951,WHL,White Hart Lane
+51952,BCV,Bruce Grove
+51955,SVS,Seven Sisters
+51961,SMH,Stamford Hill
+51963,SKW,Stoke Newington
+51965,REC,Rectory Road
+52040,HKW,Hackney Wick
+52042,HMN,Homerton
+52044,HKC,Hackney Central
+52046,DLK,Dalston Kingsland
+52048,CNN,Canonbury
+52053,HHY,Highbury & Islington
+52058,CIR,Caledonian Road & Barnsbury
+52074,DLJ,Dalston Junction
+52078,HGG,Haggerston
+52080,HOX,Hoxton
+52082,SDC,Shoreditch High Street
+52084,ZLW,Whitechapel
+52085,ZLW,Whitechapel
+52088,SDE,Shadwell
+52090,WPE,Wapping
+52208,CWX,Canary Wharf
+52215,SFA,Stratford International
+52226,SRA,Stratford (London)
+52253,CUS,Custom House
+52702,WEH,West Ham
+52705,LHS,Limehouse
+52711,FST,London Fenchurch Street
+52729,WST,Wood Street
+52731,CHI,Chingford
+52732,HIP,Highams Park
+52733,WHC,Walthamstow Central
+52734,SJS,St James Street
+52735,CPT,Clapton
+52736,HAC,Hackney Downs
+52737,LOF,London Fields
+52738,CBH,Cambridge Heath
+52739,BET,Bethnal Green
+52741,LST,London Liverpool Street
+52745,LST,London Liverpool Street
+53004,RYS,Royston
+53011,AWM,Ashwell & Morden
+53015,BDK,Baldock
+53104,LET,Letchworth Garden City
+53201,ARL,Arlesey
+53221,HIT,Hitchin
+53223,SVG,Stevenage
+53228,KBW,Knebworth
+53229,WLW,Welwyn North
+53230,WAS,Watton-At-Stone
+53241,HFN,Hertford North
+53243,BAY,Bayford
+53245,CUF,Cuffley
+53246,CWH,Crews Hill
+53248,GDH,Gordon Hill
+53301,ENC,Enfield Chase
+53303,GPK,Grange Park
+53305,WIH,Winchmore Hill
+53307,PAL,Palmers Green
+53309,BOP,Bowes Park
+53401,WGC,Welwyn Garden City
+53501,HAT,Hatfield
+53801,WMG,Welham Green
+53995,BPK,Brookmans Park
+54001,PBR,Potters Bar
+54008,HDW,Hadley Wood
+54011,NBA,New Barnet
+54021,OKL,Oakleigh Park
+54031,NSG,New Southgate
+54103,AAP,Alexandra Palace
+54202,HGY,Harringay
+54203,HRN,Hornsey
+54238,FPK,Finsbury Park
+54291,DYP,Drayton Park
+54293,HHY,Highbury & Islington
+54295,EXR,Essex Road
+54297,OLD,Old Street
+54299,MOG,Moorgate
+54311,KGX,London King's Cross
+55095,NSD,Newstead
+55098,HKN,Hucknall
+55116,BLW,Bulwell
+55202,ATB,Attenborough
+55212,BEE,Beeston
+55247,NOT,Nottingham
+55497,CTO,Carlton
+55499,BUJ,Burton Joyce
+55501,LOW,Lowdham
+55503,THU,Thurgarton
+55505,BSB,Bleasby
+55507,FSK,Fiskerton
+55509,ROL,Rolleston
+55603,NET,Netherfield
+55623,RDF,Radcliffe (Nottinghamshire)
+55625,BIN,Bingham
+56127,ALF,Alfreton
+56221,MSW,Mansfield Woodhouse
+56225,MFT,Mansfield
+56237,SPK,Sutton Parkway
+56243,KKB,Kirkby in Ashfield
+56524,LGM,Langley Mill
+56547,ILN,Ilkeston
+56596,LGE,Long Eaton
+56650,EMD,East Midlands Parkway
+57004,MAT,Matlock
+57007,MTB,Matlock Bath
+57009,CMF,Cromford
+57011,WTS,Whatstandwell
+57013,AMB,Ambergate
+57111,BLP,Belper
+57114,DFI,Duffield
+57403,DBY,Derby
+57435,SPO,Spondon
+57452,PEA,Peartree
+57471,TUT,Tutbury & Hatton
+57604,WIL,Willington
+57712,BUT,Burton-On-Trent
+59002,LBO,Loughborough
+59009,BWS,Barrow Upon Soar
+59017,SIL,Sileby
+59024,SYS,Syston
+59125,MMO,Melton Mowbray
+59135,OKM,Oakham
+59241,LEI,Leicester
+59285,SWS,South Wigston
+59301,NBR,Narborough
+59318,HNK,Hinckley
+59401,MHR,Market Harborough
+60011,COR,Corby
+61009,KET,Kettering
+61100,WEL,Wellingborough
+62011,BDM,Bedford
+62035,BSJ,Bedford St Johns
+62040,KMH,Kempston Hardwick
+62043,SWR,Stewartby
+62044,MLB,Millbrook (Bedfordshire)
+62047,LID,Lidlington
+62049,RID,Ridgmont
+62051,APG,Aspley Guise
+62053,WOB,Woburn Sands
+62055,BWB,Bow Brickhill
+62057,FEN,Fenny Stratford
+62201,FLT,Flitwick
+62203,HLN,Harlington
+62211,LEA,Leagrave
+62400,LUT,Luton
+62410,LTN,Luton Airport Parkway
+62422,HPD,Harpenden
+63003,NLT,Northolt Park
+63004,SDH,Sudbury Hill Harrow
+63005,SUD,Sudbury & Harrow Road
+63006,WCX,Wembley Stadium
+63021,MYB,London Marylebone
+63201,SAC,St Albans City
+63208,RDT,Radlett
+63212,ELS,Elstree & Borehamwood
+63214,MIL,Mill Hill Broadway
+63252,HEN,Hendon
+63405,CRI,Cricklewood
+63451,WHP,West Hampstead Thameslink
+63551,KTN,Kentish Town
+63629,STP,London St Pancras International
+63630,STP,London St Pancras International
+63631,STP,London St Pancras International
+63633,ZFD,Farringdon
+63636,ZFD,Farringdon
+63641,UHL,Upper Holloway
+64111,GOB,Gobowen
+64224,SHR,Shrewsbury
+64241,CTT,Church Stretton
+64304,WLP,Welshpool
+64307,NWT,Newtown (Powys)
+64312,CWS,Caersws
+64317,MCN,Machynlleth
+64401,DVY,Dovey Junction
+64402,TNF,Tonfanau
+64404,MFA,Morfa Mawddach
+64407,PHG,Penhelig
+64409,AVY,Aberdovey
+64411,TYW,Tywyn
+64412,LLW,Llwyngwril
+64413,FRB,Fairbourne
+64414,BRM,Barmouth
+64415,LLA,Llanaber
+64416,TLB,Talybont
+64417,DYF,Dyffryn Ardudwy
+64418,LBR,Llanbedr
+64419,PES,Pensarn
+64420,LDN,Llandanwg
+64422,HRL,Harlech
+64424,TYG,Tygwyn
+64425,TAL,Talsarnau
+64426,LLC,Llandecwyn
+64427,PRH,Penrhyndeudraeth
+64428,MFF,Minffordd
+64501,PTM,Porthmadog
+64503,CCC,Criccieth
+64504,PNC,Penychain
+64506,ABH,Abererch
+64511,PWL,Pwllheli
+64604,BRH,Borth
+64607,AYW,Aberystwyth
+64813,WLN,Wellington (Shropshire)
+64822,OKN,Oakengates
+64827,TFC,Telford Central
+65005,PKG,Penkridge
+65021,SFN,Shifnal
+65023,COS,Cosford
+65033,ALB,Albrighton
+65034,CSL,Codsall
+65035,BBK,Bilbrook
+65043,WVH,Wolverhampton
+65196,THW,The Hawthorns
+65210,JEQ,Jewellery Quarter
+65311,LTV,Lichfield Trent Valley
+65315,LTV,Lichfield Trent Valley
+65316,LIC,Lichfield City
+65341,SEN,Shenstone
+65343,BKT,Blake Street
+65345,BUL,Butlers Lane
+65504,RGT,Rugeley Town
+65511,HNF,Hednesford
+65512,CAO,Cannock
+65513,LAW,Landywood
+65517,BWN,Bloxwich North
+65519,BLX,Bloxwich
+65553,WSL,Walsall
+65601,FOK,Four Oaks
+65603,SUT,Sutton Coldfield
+65604,WYL,Wylde Green
+65605,CRD,Chester Road
+65606,ERD,Erdington
+65608,GVH,Gravelly Hill
+65610,LEH,Lea Hall
+65611,SCF,Stechford
+65614,ADD,Adderley Park
+65630,BHM,Birmingham New Street
+65642,DUD,Duddeston
+65651,AST,Aston
+65663,WTT,Witton
+65665,PRY,Perry Barr
+65669,HSD,Hamstead
+65671,TAB,Tame Bridge Parkway
+65707,BSC,Bescot Stadium
+65807,CSY,Coseley
+65809,TIP,Tipton
+65811,DDP,Dudley Port
+65821,SAD,Sandwell & Dudley
+65822,SGB,Smethwick Galton Bridge
+65824,SMR,Smethwick Rolfe Street
+65900,SGB,Smethwick Galton Bridge
+65901,LGG,Langley Green
+65923,ROW,Rowley Regis
+65925,OHL,Old Hill
+65927,CRA,Cradley Heath
+65929,LYE,Lye
+65932,SBJ,Stourbridge Junction
+65933,SBJ,Stourbridge Junction
+65934,HAG,Hagley
+65935,KID,Kidderminster
+65938,BKD,Blakedown
+65939,SBT,Stourbridge Town
+65961,HBY,Hartlebury
+66002,TAM,Tamworth
+66003,WNE,Wilnecote
+66230,CEH,Coleshill Parkway
+66291,WTO,Water Orton
+66409,BSW,Birmingham Snow Hill
+66411,BMO,Birmingham Moor Street
+66412,BBS,Bordesley
+66420,SMA,Small Heath
+66430,ACG,Acocks Green
+66431,SOL,Solihull
+66433,DDG,Dorridge
+66434,LPW,Lapworth
+66436,HTN,Hatton
+66437,WRW,Warwick
+66440,SRI,Spring Road
+66441,SRL,Shirley
+66442,HLG,Hall Green
+66443,YRD,Yardley Wood
+66444,WTE,Whitlocks End
+66445,HNL,Henley-In-Arden
+66446,WYT,Wythall
+66447,EWD,Earlswood (West Midlands)
+66449,STY,Stratford-upon-Avon Parkway
+66451,SAV,Stratford-upon-Avon
+66452,WMC,Wilmcote
+66454,BER,Bearley
+66455,CLV,Claverdon
+66456,WWW,Wootton Wawen
+66457,DZY,Danzey
+66458,WDE,Wood End
+66459,TLK,The Lakes
+66460,TYS,Tyseley
+66461,OLT,Olton
+66462,WMR,Widney Manor
+66500,FWY,Five Ways
+66501,UNI,University (Birmingham)
+66502,SLY,Selly Oak
+66503,BRV,Bournville
+66510,KNN,Kings Norton
+66513,NFD,Northfield
+66519,LOB,Longbridge
+66525,BTG,Barnt Green
+66527,ALV,Alvechurch
+66529,RDC,Redditch
+67003,BMV,Bromsgrove
+67012,DTW,Droitwich Spa
+67114,WOP,Worcestershire Parkway
+67116,WOS,Worcester Shrub Hill
+67195,WOF,Worcester Foregate Street
+67209,MVL,Malvern Link
+67214,GMV,Great Malvern
+67217,CWL,Colwall
+67219,LED,Ledbury
+67345,PSH,Pershore
+67351,EVE,Evesham
+67356,HYB,Honeybourne
+67359,MIM,Moreton-In-Marsh
+68071,ASC,Ashchurch for Tewkesbury
+68076,CNM,Cheltenham Spa
+68089,GCR,Gloucester
+68140,CDU,Cam & Dursley
+68159,SHU,Stonehouse
+68161,STD,Stroud
+69001,TAM,Tamworth
+69007,PSW,Polesworth
+69009,ATH,Atherstone
+69021,NUN,Nuneaton
+69103,BEP,Bermuda Park
+69106,BEH,Bedworth
+69199,CAA,Coventry Arena
+69202,COV,Coventry
+69207,CNL,Canley
+69209,THL,Tile Hill
+69211,BKW,Berkswell
+69213,HIA,Hampton-In-Arden
+69215,BHI,Birmingham International
+69217,MGN,Marston Green
+69300,LMS,Leamington Spa
+69311,KNW,Kenilworth
+69315,WRP,Warwick Parkway
+69424,BAN,Banbury
+69429,KGS,Kings Sutton
+69502,BCS,Bicester North
+69505,HDM,Haddenham & Thame Parkway
+70030,RUG,Rugby
+70091,LBK,Long Buckby
+70100,NMP,Northampton
+70215,WOL,Wolverton
+70261,MKC,Milton Keynes Central
+70306,BLY,Bletchley
+70319,CED,Cheddington
+70321,LBZ,Leighton Buzzard
+70353,AYS,Aylesbury
+70355,AVP,Aylesbury Vale Parkway
+70358,SKM,Stoke Mandeville
+70359,WND,Wendover
+70360,GMN,Great Missenden
+70361,AMR,Amersham
+70366,CFO,Chalfont & Latimer
+70368,CLW,Chorleywood
+70371,RIC,Rickmansworth
+70381,HOH,Harrow-on-the-Hill
+70411,TRI,Tring
+70421,BKM,Berkhamsted
+71011,HML,Hemel Hempstead
+71022,KGL,Kings Langley
+71023,APS,Apsley
+71030,SAA,St Albans Abbey
+71032,PKT,Park Street
+71034,HWW,How Wood
+71036,BWO,Bricket Wood
+71038,GSN,Garston
+71039,WFN,Watford North
+71040,WFJ,Watford Junction
+72000,WFJ,Watford Junction
+72001,BSH,Bushey
+72002,WFH,Watford High Street
+72003,BSH,Bushey
+72004,CPK,Carpenders Park
+72005,HTE,Hatch End
+72006,HDL,Headstone Lane
+72007,HRW,Harrow & Wealdstone
+72008,KNT,Kenton
+72009,SOK,South Kenton
+72010,NWB,North Wembley
+72017,HRW,Harrow & Wealdstone
+72020,WMB,Wembley Central
+72021,WMB,Wembley Central
+72031,SBP,Stonebridge Park
+72033,HDN,Harlesden
+72241,KPA,Kensington Olympia
+72242,SPB,Shepherd's Bush
+72243,WBP,West Brompton
+72245,IMW,Imperial Wharf
+72252,ACC,Acton Central
+72253,SAT,South Acton
+72272,KNL,Kensal Green
+72275,WIJ,Willesden Junction
+72277,WIJ,Willesden Junction
+72311,QPW,Queen's Park (London)
+72313,KBN,Kilburn High Road
+72314,SOH,South Hampstead
+72410,EUS,London Euston
+72413,KNR,Kensal Rise
+72414,BSP,Brondesbury Park
+72415,BSY,Brondesbury
+72416,WHD,West Hampstead
+72417,FNY,Finchley Road & Frognal
+72418,HDH,Hampstead Heath
+72419,GPO,Gospel Oak
+72420,KTW,Kentish Town West
+72421,CMD,Camden Road
+73000,PAD,London Paddington
+73003,PAD,London Paddington
+73112,BDS,Bond Street
+73113,TCR,Tottenham Court Road
+73240,AML,Acton Main Line
+73253,EAL,Ealing Broadway
+73255,WEA,West Ealing
+73261,HAN,Hanwell
+73271,DRG,Drayton Green
+73272,CBP,Castle Bar Park
+73273,SGN,South Greenford
+73415,GFD,Greenford
+73420,SRU,South Ruislip
+73425,WRU,West Ruislip
+73450,DNM,Denham
+73451,DGC,Denham Golf Club
+73499,GER,Gerrards Cross
+73501,SRG,Seer Green & Jordans
+73502,BCF,Beaconsfield
+73503,HWY,High Wycombe
+73505,SDR,Saunderton
+73508,PRR,Princes Risborough
+73520,MRS,Monks Risborough
+73521,LTK,Little Kimble
+73663,STL,Southall
+73767,HWV,Heathrow Terminal 5
+73770,HAY,Hayes & Harlington
+73777,HAF,Heathrow Terminal 4
+73778,HXX,Heathrow Terminals 2 & 3
+73780,WDT,West Drayton
+73810,IVR,Iver
+73816,LNY,Langley
+73822,SLO,Slough
+73824,WNC,Windsor & Eton Central
+73996,BNM,Burnham
+74001,TAP,Taplow
+74005,MAI,Maidenhead
+74012,FZP,Furze Platt
+74013,COO,Cookham
+74014,BNE,Bourne End
+74016,MLW,Marlow
+74023,TWY,Twyford
+74027,SHI,Shiplake
+74028,WGV,Wargrave
+74029,HOT,Henley-On-Thames
+74236,RDG,Reading
+74237,RDG,Reading
+74249,RDW,Reading West
+74271,TLH,Tilehurst
+74281,PAN,Pangbourne
+74291,GOR,Goring & Streatley
+74301,CHO,Cholsey
+74313,DID,Didcot Parkway
+74340,APF,Appleford
+74343,CUM,Culham
+74428,RAD,Radley
+74436,OXP,Oxford Parkway
+74446,OXF,Oxford
+74451,HND,Hanborough
+74452,CME,Combe
+74453,FIN,Finstock
+74454,CBY,Charlbury
+74463,AUW,Ascott-Under-Wychwood
+74464,SIP,Shipton
+74465,KGM,Kingham
+74557,BIT,Bicester Village
+74558,ISP,Islip
+74605,TAC,Tackley
+74609,HYD,Heyford
+74702,THE,Theale
+74714,AMT,Aldermaston
+74722,MDG,Midgham
+74723,THA,Thatcham
+74798,NRC,Newbury Racecourse
+74803,NBY,Newbury
+74805,KIT,Kintbury
+74815,HGD,Hungerford
+74816,BDW,Bedwyn
+74818,PEW,Pewsey
+75012,SWI,Swindon
+75018,KEM,Kemble
+75352,CPM,Chippenham
+75361,MKM,Melksham
+76072,LYD,Lydney
+76078,CDT,Caldicot
+76079,CPW,Chepstow
+76090,STJ,Severn Tunnel Junction
+76239,CWM,Cwmbran
+76245,PPL,Pontypool and New Inn
+76251,AGV,Abergavenny
+76357,HFD,Hereford
+76373,LEO,Leominster
+76377,LUD,Ludlow
+76379,CRV,Craven Arms
+76401,NWP,Newport (South Wales)
+76627,PYE,Pye Corner
+76628,ROR,Rogerstone
+76630,RCA,Risca & Pontymister
+76632,CKY,Crosskeys
+76634,NBE,Newbridge
+76640,LTH,Llanhilleth
+76646,EBV,Ebbw Vale Parkway
+76647,EBB,Ebbw Vale Town
+77301,CDF,Cardiff Central
+78001,TRB,Treherbert
+78002,YNW,Ynyswen
+78004,TRY,Treorchy
+78006,TPN,Ton Pentre
+78008,YSR,Ystrad Rhondda
+78010,LLY,Llwynypia
+78012,TNP,Tonypandy
+78014,DMG,Dinas Rhondda
+78015,POR,Porth
+78017,TRH,Trehafod
+78100,ABA,Aberdare
+78110,CMH,Cwmbach
+78129,FER,Fernhill
+78130,MTA,Mountain Ash
+78132,PER,Penrhiwceiber
+78140,PTB,Pentre-Bach
+78142,TRD,Troed-Y-Rhiw
+78144,MEV,Merthyr Vale
+78146,QYD,Quakers Yard
+78201,MER,Merthyr Tydfil
+78204,ACY,Abercynon
+78215,PPD,Pontypridd
+78216,TRF,Trefforest
+78218,TRE,Trefforest Estate
+78220,TAF,Taffs Well
+78341,RHY,Rhymney
+78343,PLT,Pontlottyn
+78346,TIR,Tir-Phil
+78349,BHD,Brithdir
+78351,BGD,Bargoed
+78353,GFF,Gilfach Fargoed
+78356,PGM,Pengam
+78359,HNG,Hengoed
+78362,YSM,Ystrad Mynach
+78369,LNB,Llanbradach
+78370,ECP,Energlyn & Churchill Park
+78371,ABE,Aber
+78374,CPH,Caerphilly
+78376,LVT,Lisvane & Thornhill
+78378,LLS,Llanishen
+78380,HHL,Heath High Level
+78381,COY,Coryton
+78383,WHT,Whitchurch (Cardiff)
+78385,RHI,Rhiwbina
+78387,BCG,Birchgrove
+78389,TGS,Ty Glas
+78391,HLL,Heath Low Level
+78400,RDR,Radyr
+78410,LLN,Llandaf
+78420,CYS,Cathays
+78451,CDQ,Cardiff Queen Street
+78456,CDB,Cardiff Bay
+78505,DCT,Danescourt
+78507,FRW,Fairwater
+78509,WNG,Waun-Gron Park
+78511,NNP,Ninian Park
+78608,PYC,Pontyclun
+78615,LLR,Llanharan
+78705,GTN,Grangetown
+78710,DGL,Dingle Road
+78711,CGN,Cogan
+78713,EBK,Eastbrook
+78715,PEN,Penarth
+78717,DNS,Dinas Powys
+78719,CAD,Cadoxton
+78805,BYD,Barry Docks
+78810,BRY,Barry
+78817,BYI,Barry Island
+78901,RIA,Rhoose Cardiff Airport
+78915,LWM,Llantwit Major
+79019,KWL,Kidwelly
+79031,PBY,Pembrey & Burry Port
+79040,LLE,Llanelli
+79054,BYE,Bynea
+79056,LLH,Llangennech
+79057,PTD,Pontarddulais
+79060,PTF,Pantyffynnon
+79064,AMF,Ammanford
+79072,LLI,Llandybie
+79073,FFA,Ffairfach
+79074,LLL,Llandeilo
+79075,LLG,Llangadog
+79076,LNR,Llanwrda
+79077,LLV,Llandovery
+79078,CYN,Cynghordy
+79079,SUG,Sugar Loaf
+79080,BHR,Builth Road
+79081,LLO,Llandrindod
+79082,LNW,Llanwrtyd
+79083,LLM,Llangammarch
+79084,GTH,Garth (Powys)
+79085,CIM,Cilmeri
+79087,KNI,Knighton
+79092,PNY,Pen-Y-Bont
+79093,DOL,Dolau
+79094,LLT,Llanbister Road
+79095,LGO,Llangynllo
+79096,KNU,Knucklas
+79097,BUK,Bucknell
+79098,HPT,Hopton Heath
+79099,BME,Broome
+79304,SWA,Swansea
+79324,LAS,Llansamlet
+79325,GWN,Gowerton
+79408,SKE,Skewen
+79411,NTH,Neath
+79600,BNF,Briton Ferry
+79607,BAJ,Baglan
+79701,PTA,Port Talbot Parkway
+79785,PYL,Pyle
+79791,BGN,Bridgend
+79798,PCD,Pencoed
+79807,WMI,Wildmill
+79808,SRR,Sarn
+79811,TDU,Tondu
+79824,GMG,Garth (Mid Glamorgan)
+79825,MEW,Maesteg (Ewenny Road)
+79828,MST,Maesteg
+80011,FGH,Fishguard Harbour
+80013,FGW,Fishguard & Goodwick
+80102,MFH,Milford Haven
+80111,JOH,Johnston
+80122,HVF,Haverfordwest
+80199,CLR,Clarbeston Road
+80201,PMD,Pembroke Dock
+80202,PMB,Pembroke
+80205,LAM,Lamphey
+80207,MRB,Manorbier
+80209,PNA,Penally
+80211,TEN,Tenby
+80213,SDF,Saundersfoot
+80215,KGT,Kilgetty
+80217,NAR,Narberth
+80303,WTL,Whitland
+80305,CUW,Clunderwen
+80407,FYS,Ferryside
+80419,CMN,Carmarthen
+81103,YAE,Yate
+81109,BPW,Bristol Parkway
+81116,PWY,Patchway
+81118,PIL,Pilning
+81211,SVB,Severn Beach
+81230,SAR,St Andrews Road
+81240,AVN,Avonmouth
+81252,SHH,Shirehampton
+81255,SML,Sea Mills
+81259,CFN,Clifton Down
+81260,RDA,Redland
+81261,MTP,Montpelier
+81305,FIT,Filton Abbey Wood
+81403,SRD,Stapleton Road
+81422,LWH,Lawrence Hill
+81501,BTH,Bath Spa
+81503,OLF,Oldfield Park
+81507,KYN,Keynsham
+81700,BRI,Bristol Temple Meads
+81813,BMT,Bedminster
+81819,PSN,Parson Street
+81903,NLS,Nailsea & Backwell
+81905,YAT,Yatton
+81906,WOR,Worle
+81909,WNM,Weston Milton
+81911,WSM,Weston-Super-Mare
+81915,HIG,Highbridge & Burnham
+81924,BWT,Bridgwater
+82071,FFD,Freshford
+82073,AVF,Avoncliff
+82075,BOA,Bradford-On-Avon
+82085,TRO,Trowbridge
+82101,WSB,Westbury
+82105,DMH,Dilton Marsh
+82114,WMN,Warminster
+82204,FRO,Frome
+82299,BRU,Bruton
+82301,CLC,Castle Cary
+82311,YVP,Yeovil Pen Mill
+82313,THO,Thornford
+82314,YET,Yetminster
+82315,CNO,Chetnole
+82316,MDN,Maiden Newton
+82332,GIL,Gillingham (Dorset)
+82335,TIS,Tisbury
+82338,TMC,Templecombe
+82339,SHE,Sherborne
+82341,YVJ,Yeovil Junction
+83009,TAU,Taunton
+83038,TVP,Tiverton Parkway
+83222,BNP,Barnstaple
+83225,CPN,Chapelton (Devon)
+83226,UMB,Umberleigh
+83227,PMA,Portsmouth Arms
+83231,KGN,Kings Nympton
+83232,EGG,Eggesford
+83235,LAP,Lapford
+83236,MRD,Morchard Road
+83238,COP,Copplestone
+83311,OKE,Okehampton
+83319,YEO,Yeoford
+83321,CDI,Crediton
+83322,NTC,Newton St Cyres
+83421,EXD,Exeter St Davids
+83431,EXC,Exeter Central
+83435,SJP,St James' Park
+83447,POL,Polsloe Bridge
+83449,DIG,Digby & Sowton
+83453,PIN,Pinhoe
+83454,CBK,Cranbrook (Devon)
+83458,FNT,Feniton
+83460,WHM,Whimple
+83461,HON,Honiton
+83466,AXM,Axminster
+83470,CKN,Crewkerne
+83471,TOP,Topsham
+83472,EXN,Exton
+83473,LYC,Lympstone Commando
+83474,LYM,Lympstone Village
+83475,EXM,Exmouth
+83476,NCO,Newcourt
+83517,EXT,Exeter St Thomas
+83602,SCS,Starcross
+83603,DWW,Dawlish Warren
+83605,DWL,Dawlish
+83607,TGM,Teignmouth
+83624,NTA,Newton Abbot
+83627,TRR,Torre
+83628,TQY,Torquay
+83631,PGN,Paignton
+83702,TOT,Totnes
+84067,IVY,Ivybridge
+84139,PLY,Plymouth
+84199,DPT,Devonport
+84200,DOC,Dockyard
+84201,KEY,Keyham
+84204,SBV,St Budeaux Victoria Road
+84205,BFE,Bere Ferrers
+84207,BAS,Bere Alston
+84208,GSL,Gunnislake
+84209,CSK,Calstock
+84295,SBF,St Budeaux Ferry Road
+84301,STS,Saltash
+84397,SGM,St Germans
+84401,MEN,Menheniot
+84411,LSK,Liskeard
+84415,COE,Coombe
+84416,SKN,St Keyne
+84417,CAU,Causeland
+84418,SDP,Sandplace
+84421,LOO,Looe
+85011,BOD,Bodmin Parkway
+85101,LOS,Lostwithiel
+85111,PAR,Par
+85225,LUX,Luxulyan
+85231,BGL,Bugle
+85233,ROC,Roche
+85244,SCR,St Columb Road
+85246,QUI,Quintrell Downs
+85261,NQY,Newquay
+85303,SAU,St Austell
+85501,TRU,Truro
+85507,PRW,Perranwell
+85511,PYN,Penryn
+85513,PNM,Penmere
+85515,FMT,Falmouth Town
+85521,FAL,Falmouth Docks
+85601,RED,Redruth
+85622,CBN,Camborne
+85702,HYL,Hayle
+85711,SIV,St Ives
+85713,CBB,Carbis Bay
+85715,LEL,Lelant
+85716,LTS,Lelant Saltings
+85721,SER,St Erth
+85734,PNZ,Penzance
+86002,ESH,Esher
+86003,HER,Hersham
+86004,WAL,Walton-On-Thames
+86005,WYB,Weybridge
+86011,ASN,Addlestone
+86012,CHY,Chertsey
+86022,BFN,Byfleet & New Haw
+86023,WBY,West Byfleet
+86031,WOK,Woking
+86041,BKO,Brookwood
+86042,FNB,Farnborough Main
+86045,FLE,Fleet
+86047,WNF,Winchfield
+86049,HOK,Hook
+86059,MOR,Mortimer
+86061,BMY,Bramley (Hants)
+86066,BSK,Basingstoke
+86070,OVR,Overton
+86071,WCH,Whitchurch (Hampshire)
+86074,ADV,Andover
+86077,GRT,Grateley
+86081,MIC,Micheldever
+86083,WIN,Winchester
+86084,SHW,Shawford
+86087,ESL,Eastleigh
+86101,ROM,Romsey
+86107,DBG,Mottisfont & Dunbridge
+86108,CFR,Chandlers Ford
+86112,DEN,Dean
+86122,SAL,Salisbury
+86201,HDE,Hedge End
+86202,BOE,Botley
+86215,WLS,Woolston
+86216,BTE,Bitterne
+86218,SHO,Sholing
+86219,NTL,Netley
+86222,HME,Hamble
+86223,BUO,Bursledon
+86225,SNW,Swanwick
+86241,FRM,Fareham
+86248,PTC,Portchester
+86292,SHN,Shanklin
+86293,LKE,Lake
+86294,SAN,Sandown
+86295,BDN,Brading
+86296,SAB,Smallbrook Junction
+86297,RYR,Ryde St Johns Road
+86298,RYD,Ryde Esplanade
+86299,RYP,Ryde Pier Head
+86301,CSA,Cosham
+86311,PMH,Portsmouth Harbour
+86313,PMS,Portsmouth & Southsea
+86321,FTN,Fratton
+86332,HLS,Hilsea
+86339,BDH,Bedhampton
+86341,HAV,Havant
+86342,WBL,Warblington
+86343,EMS,Emsworth
+86353,SOB,Southbourne
+86363,NUT,Nutbourne
+86373,BOH,Bosham
+86383,FSB,Fishbourne
+86424,CCH,Chichester
+86441,BOG,Bognor Regis
+86451,BAA,Barnham
+86461,FOD,Ford
+86471,LIT,Littlehampton
+86495,SOA,Southampton Airport Parkway
+86497,SWG,Swaythling
+86499,SDN,St Denys
+86520,SOU,Southampton Central
+86527,MBK,Millbrook (Hants)
+86703,RDB,Redbridge
+86711,TTN,Totton
+86893,ANF,Ashurst New Forest
+86896,BEU,Beaulieu Road
+86901,BCU,Brockenhurst
+86907,LYT,Lymington Town
+86908,LYP,Lymington Pier
+86909,SWY,Sway
+86911,NWM,New Milton
+86913,HNA,Hinton Admiral
+86915,CHR,Christchurch
+86917,POK,Pokesdown
+86921,BMH,Bournemouth
+86927,BSM,Branksome
+86929,PKS,Parkstone (Dorset)
+86935,POO,Poole
+86951,HAM,Hamworthy
+86961,HOL,Holton Heath
+86964,WRM,Wareham
+86971,WOO,Wool
+86975,MTN,Moreton (Dorset)
+86976,DCH,Dorchester South
+86977,DCW,Dorchester West
+86978,UPW,Upwey
+86981,WEY,Weymouth
+87001,WTI,Winnersh Triangle
+87002,EAR,Earley
+87003,WNS,Winnersh
+87004,WKM,Wokingham
+87006,CRN,Crowthorne
+87008,SND,Sandhurst
+87009,BAW,Blackwater
+87010,FNN,Farnborough North
+87012,NCM,North Camp
+87014,ASH,Ash
+87016,WAN,Wanborough
+87021,AON,Alton
+87024,BTY,Bentley (Hampshire)
+87026,FNH,Farnham
+87031,AHT,Aldershot
+87041,AHV,Ash Vale
+87045,WPL,Worplesdon
+87052,GLD,Guildford
+87055,FNC,Farncombe
+87057,GOD,Godalming
+87059,MLF,Milford (Surrey)
+87061,WTY,Witley
+87062,HSL,Haslemere
+87064,LIP,Liphook
+87065,LIS,Liss
+87066,PTR,Petersfield
+87067,RLN,Rowlands Castle
+87068,LRD,London Road (Guildford)
+87069,CLA,Clandon
+87070,HSY,Horsley
+87071,EFF,Effingham Junction
+87072,BKA,Bookham
+87074,CSD,Cobham & Stoke Dabernon
+87081,SFR,Shalford
+87082,CHL,Chilworth
+87083,GOM,Gomshall
+87084,DKT,Dorking West
+87085,BTO,Betchworth
+87086,DPD,Dorking Deepdene
+87089,REI,Reigate
+87097,FML,Frimley
+87099,CAM,Camberley
+87100,MAO,Martins Heron
+87101,BCE,Bracknell
+87102,BAG,Bagshot
+87103,ACT,Ascot
+87104,SNG,Sunningdale
+87105,LNG,Longcross
+87106,VIR,Virginia Water
+87107,EGH,Egham
+87108,WRY,Wraysbury
+87109,SNY,Sunnymeads
+87110,DAT,Datchet
+87111,WNR,Windsor & Eton Riverside
+87114,SNS,Staines
+87117,AFS,Ashford Surrey
+87121,FEL,Feltham
+87126,WTN,Whitton
+87131,TWI,Twickenham
+87132,RMD,Richmond
+87133,SMG,St Margarets (London)
+87134,STW,Strawberry Hill
+87135,RMD,Richmond
+87136,KWG,Kew Gardens
+87137,NSH,North Sheen
+87138,GUN,Gunnersbury
+87139,MTL,Mortlake
+87141,HOU,Hounslow
+87142,ISL,Isleworth
+87143,SYL,Syon Lane
+87144,BFD,Brentford
+87147,KWB,Kew Bridge
+87148,CHK,Chiswick
+87149,BNS,Barnes
+87150,BNI,Barnes Bridge
+87152,PUT,Putney
+87153,WNT,Wandsworth Town
+87154,KMP,Kempton Park
+87155,SHP,Shepperton
+87156,UPH,Upper Halliford
+87157,SUU,Sunbury
+87158,HMP,Hampton
+87159,TED,Teddington
+87160,FLW,Fulwell
+87161,KNG,Kingston
+87162,HMW,Hampton Wick
+87163,NBT,Norbiton
+87169,NEM,New Malden
+87170,BRS,Berrylands
+87171,SUR,Surbiton
+87179,THD,Thames Ditton
+87181,HMC,Hampton Court
+87185,HYW,Hinchley Wood
+87189,CLG,Claygate
+87193,OXS,Oxshott
+87201,VIC,London Victoria
+87203,BAK,Battersea Park
+87207,WWR,Wandsworth Road
+87209,CLP,Clapham High Street
+87212,WAT,London Waterloo
+87214,VXH,Vauxhall
+87216,QRB,Queenstown Road (Battersea)
+87219,CLJ,Clapham Junction
+87220,WSW,Wandsworth Common
+87222,BAL,Balham
+87244,CTK,City Thameslink
+87245,BFR,London Blackfriars
+87246,EPH,Elephant & Castle
+87247,LGJ,Loughborough Junction
+87248,BRX,Brixton
+87249,HNH,Herne Hill
+87250,EAD,Earlsfield
+87261,WIM,Wimbledon
+87271,RAY,Raynes Park
+87301,MOT,Motspur Park
+87302,WCP,Worcester Park
+87303,SNL,Stoneleigh
+87304,EWW,Ewell West
+87323,WBO,Wimbledon Chase
+87327,SMO,South Merton
+87331,MDS,Morden South
+87335,SIH,St Helier
+87339,SUC,Sutton Common
+87400,MAL,Malden Manor
+87403,TOL,Tolworth
+87405,CSN,Chessington North
+87411,CSS,Chessington South
+87566,ROE,Rotherhithe
+87568,ZCW,Canada Water
+87572,SQE,Surrey Quays
+87601,LBG,London Bridge
+87603,NXG,New Cross Gate
+87606,DMK,Denmark Hill
+87608,NDL,North Dulwich
+87609,PMR,Peckham Rye
+87610,EDW,East Dulwich
+87611,TUH,Tulse Hill
+87613,STE,Streatham
+87614,TOO,Tooting
+87615,HYR,Haydons Road
+87621,SRH,Streatham Hill
+87622,WNW,West Norwood
+87624,GIP,Gipsy Hill
+87625,CYP,Crystal Palace
+87626,SYD,Sydenham
+87627,FOH,Forest Hill
+87628,HPA,Honor Oak Park
+87629,BCY,Brockley
+87631,SRC,Streatham Common
+87633,NRB,Norbury
+87635,TTH,Thornton Heath
+87637,SRS,Selhurst
+87643,NWD,Norwood Junction
+87644,ANZ,Anerley
+87645,PNW,Penge West
+87651,WCY,West Croydon
+87659,MTC,Mitcham Eastfields
+87661,MIJ,Mitcham Junction
+87662,WDO,Waddon
+87663,WLT,Wallington
+87665,CSB,Carshalton Beeches
+87667,HCB,Hackbridge
+87669,CSH,Carshalton
+87671,SUO,Sutton (London)
+87673,WSU,West Sutton
+87675,BLM,Belmont
+87677,BAD,Banstead
+87678,CHE,Cheam
+87679,EWE,Ewell East
+87681,EPS,Epsom
+87683,AHD,Ashtead
+87685,LHD,Leatherhead
+87686,BXW,Box Hill & Westhumble
+87687,DKG,Dorking
+87692,EPD,Epsom Downs
+87701,ECR,East Croydon
+87703,RHM,Reedham (London)
+87704,SCY,South Croydon
+87706,CAT,Caterham
+87707,TAT,Tattenham Corner
+87708,TAD,Tadworth
+87709,KND,Kingswood
+87710,CHP,Chipstead
+87711,WME,Woodmansterne
+87712,MHM,Merstham
+87713,CDN,Coulsdon Town
+87722,RDH,Redhill
+87731,NUF,Nutfield
+87734,GDN,Godstone
+87736,EBR,Edenbridge
+87738,PHR,Penshurst
+87739,LIH,Leigh (Kent)
+87743,SNR,Sanderstead
+87744,RDD,Riddlesdown
+87745,UWL,Upper Warlingham
+87746,WOH,Woldingham
+87751,OXT,Oxted
+87752,OXT,Oxted
+87753,HUR,Hurst Green
+87755,LFD,Lingfield
+87757,DMS,Dormans
+87759,EGR,East Grinstead
+87760,EBT,Edenbridge Town
+87761,CWN,Cowden
+87762,HEV,Hever
+87763,AHS,Ashurst Kent
+87764,ERI,Eridge
+87766,COH,Crowborough
+87768,BXD,Buxted
+87769,UCK,Uckfield
+87800,PUO,Purley Oaks
+87801,PUR,Purley
+87810,KLY,Kenley
+87811,WHY,Whyteleafe
+87812,WHS,Whyteleafe South
+87900,CDS,Coulsdon South
+87903,ELD,Earlswood (Surrey)
+87905,SAF,Salfords
+87909,HOR,Horley
+87911,GTW,Gatwick Airport
+87920,TBD,Three Bridges
+87931,CRW,Crawley
+87933,IFI,Ifield
+87935,FGT,Faygate
+87936,LVN,Littlehaven
+87937,HLM,Holmwood
+87938,OLY,Ockley
+87939,WNH,Warnham
+87941,HRH,Horsham
+87948,CHH,Christs Hospital
+87951,BIG,Billingshurst
+87954,PUL,Pulborough
+87957,AMY,Amberley
+87958,ARU,Arundel
+87963,BAB,Balcombe
+87967,HHE,Haywards Heath
+87969,WVF,Wivelsfield
+87971,BUG,Burgess Hill
+87973,HSK,Hassocks
+87975,PRP,Preston Park
+87980,BTN,Brighton
+87985,AGT,Aldrington
+87986,PLD,Portslade
+87987,FSG,Fishersgate
+87988,SWK,Southwick
+87991,SSE,Shoreham-By-Sea
+87993,EWR,East Worthing
+87994,LAC,Lancing
+87995,WRH,Worthing
+87996,DUR,Durrington-On-Sea
+87997,GBS,Goring-By-Sea
+87998,ANG,Angmering
+88103,HOV,Hove
+88111,WWO,West Worthing
+88141,LRB,London Road (Brighton)
+88161,MCB,Moulsecoomb
+88181,FMR,Falmer
+88201,PMP,Plumpton
+88211,CBR,Cooksbridge
+88221,LWS,Lewes
+88226,SEE,Southease
+88231,NVN,Newhaven Town
+88236,NVH,Newhaven Harbour
+88238,BIP,Bishopstone (Sussex)
+88239,SEF,Seaford
+88242,GLY,Glynde
+88246,BRK,Berwick (Sussex)
+88248,PLG,Polegate
+88252,HMD,Hampden Park
+88254,EBN,Eastbourne
+88269,COB,Cooden Beach
+88270,PEB,Pevensey Bay
+88271,PEV,Pevensey & Westham
+88272,NSB,Normans Bay
+88273,WDU,West Dulwich
+88274,CLL,Collington
+88275,BEX,Bexhill
+88278,SYH,Sydenham Hill
+88279,WLD,West St Leonards
+88283,SLQ,St Leonards Warrior Square
+88285,HGS,Hastings
+88288,ORE,Ore
+88295,TOK,Three Oaks
+88296,DLH,Doleham
+88297,WSE,Winchelsea
+88309,LAD,Ladywell
+88311,CFB,Catford Bridge
+88312,BIK,Birkbeck
+88313,LSY,Lower Sydenham
+88314,KTH,Kent House
+88315,BKJ,Beckenham Junction
+88317,NBC,New Beckenham
+88319,CLK,Clock House
+88321,ELE,Elmers End
+88325,EDN,Eden Park
+88327,WWI,West Wickham
+88329,HYS,Hayes (Kent)
+88392,NWX,New Cross
+88401,CHX,London Charing Cross
+88402,WAE,London Waterloo East
+88403,CST,London Cannon Street
+88405,SBM,South Bermondsey
+88407,QRP,Queens Road Peckham
+88410,NWX,New Cross
+88411,SAJ,St Johns
+88413,NHD,Nunhead
+88415,LEW,Lewisham
+88416,BKH,Blackheath
+88417,KDB,Kidbrooke
+88418,ELW,Eltham
+88419,WLI,Welling
+88420,FCN,Falconwood
+88421,BXH,Bexleyheath
+88422,BNH,Barnehurst
+88424,SGR,Slade Green
+88431,DEP,Deptford
+88433,GNW,Greenwich
+88435,MZH,Maze Hill
+88437,WCB,Westcombe Park
+88451,HGR,Hither Green
+88453,LEE,Lee
+88457,MTG,Mottingham
+88459,NEH,New Eltham
+88461,SID,Sidcup
+88462,AYP,Albany Park
+88463,BXY,Bexley
+88464,CRY,Crayford
+88466,DFD,Dartford
+88467,CFT,Crofton Park
+88468,ESD,Elmstead Woods
+88469,CTF,Catford
+88470,SUP,Sundridge Park
+88471,BGM,Bellingham
+88472,BEC,Beckenham Hill
+88473,RVB,Ravensbourne
+88474,SRT,Shortlands
+88475,PNE,Penge East
+88477,BMS,Bromley South
+88478,BKL,Bickley
+88480,FNR,Farningham Road
+88481,GRP,Grove Park
+88482,BMN,Bromley North
+88483,CIT,Chislehurst
+88486,SAY,Swanley
+88487,LGF,Longfield
+88488,MEP,Meopham
+88489,SOR,Sole Street
+88491,ORP,Orpington
+88492,PET,Petts Wood
+88493,SMY,St Mary Cray
+88495,CLD,Chelsfield
+88515,CTN,Charlton
+88516,WWD,Woolwich Dockyard
+88517,WWA,Woolwich Arsenal
+88522,PLU,Plumstead
+88528,WWC,Woolwich
+88601,ABW,Abbey Wood
+88602,BVD,Belvedere
+88604,ERH,Erith
+88607,ABW,Abbey Wood
+88697,SCG,Stone Crossing
+88699,GNH,Greenhithe for Bluewater
+88705,SWM,Swanscombe
+88709,NFL,Northfleet
+88721,GRV,Gravesend
+88755,HGM,Higham
+88801,SOO,Strood
+89004,RTR,Rochester
+89007,CTM,Chatham
+89011,GLM,Gillingham (Kent)
+89018,RAI,Rainham (Kent)
+89021,NGT,Newington
+89109,KML,Kemsley
+89111,SWL,Swale
+89124,QBR,Queenborough
+89137,SSS,Sheerness-On-Sea
+89144,SIT,Sittingbourne
+89149,TEY,Teynham
+89202,HAI,Halling
+89302,CUX,Cuxton
+89305,SDA,Snodland
+89306,NHE,New Hythe
+89309,AYL,Aylesford
+89313,MDB,Maidstone Barracks
+89315,MDW,Maidstone West
+89321,PLC,Pluckley
+89322,EFL,East Farleigh
+89323,HCN,Headcorn
+89325,WTR,Wateringbury
+89326,SPU,Staplehurst
+89327,YAL,Yalding
+89328,MRN,Marden
+89329,BEG,Beltring
+89331,PDW,Paddock Wood
+89341,KCK,Knockholt
+89342,DNG,Dunton Green
+89345,EYN,Eynsford
+89346,SEH,Shoreham (Kent)
+89348,OTF,Otford
+89349,BBL,Bat & Ball
+89351,SEV,Sevenoaks
+89356,HLB,Hildenborough
+89363,TON,Tonbridge
+89372,HIB,High Brooms
+89375,TBW,Tunbridge Wells
+89389,FRT,Frant
+89392,WAD,Wadhurst
+89393,SOG,Stonegate
+89394,ETC,Etchingham
+89396,RBR,Robertsbridge
+89398,BAT,Battle
+89399,CWU,Crowhurst
+89400,KMS,Kemsing
+89401,BRG,Borough Green & Wrotham
+89402,BMG,Barming
+89403,MDE,Maidstone East
+89404,BSD,Bearsted
+89405,HBN,Hollingbourne
+89406,HRM,Harrietsham
+89407,LEN,Lenham
+89408,CHG,Charing
+89410,WMA,West Malling
+89411,EML,East Malling
+89428,AFK,Ashford International
+89431,HMT,Ham Street
+89432,APD,Appledore (Kent)
+89439,RYE,Rye
+89441,WYE,Wye
+89443,CIL,Chilham
+89445,CRT,Chartham
+89446,CBW,Canterbury West
+89449,STU,Sturry
+89451,MSR,Minster
+89462,SDW,Sandwich
+89465,DEA,Deal
+89467,WAM,Walmer
+89469,MTM,Martin Mill
+89470,DMP,Dumpton Park
+89473,RAM,Ramsgate
+89474,BSR,Broadstairs
+89475,MAR,Margate
+89478,WGA,Westgate-On-Sea
+89479,BCH,Birchington-On-Sea
+89483,HNB,Herne Bay
+89486,CSW,Chestfield & Swalecliffe
+89489,WHI,Whitstable
+89501,FAV,Faversham
+89511,SEG,Selling
+89512,CBE,Canterbury East
+89513,BKS,Bekesbourne
+89514,ADM,Adisham
+89515,AYH,Aylesham
+89516,SWO,Snowdown
+89517,SPH,Shepherds Well
+89519,KSN,Kearsney
+89530,EBD,Ebbsfleet International
+89611,DVP,Dover Priory
+89727,FKC,Folkestone Central
+89731,FKW,Folkestone West
+89742,SDG,Sandling
+89743,WHA,Westenhanger

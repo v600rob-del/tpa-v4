@@ -70,6 +70,13 @@
       "short": "Network Rail"
     },
     {
+      "layer": "Train carriages",
+      "text": "Carriages, seats and unit numbers: Network Rail, Passenger Train Allocation and Consist, through the Rail Data Marketplace. Contains public sector information licensed under the Open Government Licence v3.0. This is the train company's plan and can change on the day; not every company sends it.",
+      "url": "https://raildata.org.uk/",
+      "status": "Live",
+      "short": "Rail Data Marketplace"
+    },
+    {
       "layer": "Aircraft",
       "text": "Aircraft positions from FlyItalyADSB (CC BY-SA 4.0), with ADSB.lol (Open Database License) as a backup. Airline, aircraft and route details: Virtual Radar Server standing data (CC0), with thanks. Between reports, positions are estimated from speed and direction.",
       "url": "https://flyitalyadsb.com/",
@@ -78,7 +85,7 @@
     },
     {
       "layer": "Stations",
-      "text": "Live departure and arrival boards: Powered by National Rail Enquiries, through the Rail Data Marketplace. Station list and positions © David Wheatley, Trainline EU and their sources (Open Database Licence).",
+      "text": "Live departure and arrival boards: Powered by National Rail Enquiries, through the Rail Data Marketplace. Station list, names (also used for trains) and positions © David Wheatley, Trainline EU and their sources (Open Database Licence).",
       "url": "https://www.nationalrail.co.uk/",
       "status": "Live",
       "short": "National Rail Enquiries"
