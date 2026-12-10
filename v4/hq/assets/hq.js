@@ -74,9 +74,10 @@ function busPhoto(reg,onFound,open){const a=PHOTO_ANS.get(reg);if(a)return a.sta
 // carriages under it, unit numbers, find a unit. 4.135.0 (Rob 10 Dec 13:01 "yes", after 14 live splits and joins were
 // checked): for everyone; ?units=0 turns them off. Never in Kids.
 const UNITS_ON=!KIDS&&new URLSearchParams(location.search).get('units')!=='0';
-// The strip had never shown: the page dropped each train's carriage count, and it was drawn behind the headcode. Put right, and
-// still only on ?units=1 until Rob has seen it.
-const STRIP_ON=!KIDS&&new URLSearchParams(location.search).get('units')==='1';
+// 4.136.0 (Rob 13:08, shown a picture of the strip: "can we have that for all trains? even ones with just two carriages?"):
+// the strip for everyone too, on every train whose length is known. It had never shown before 4.135.0: the page dropped each
+// train's carriage count, and it was drawn behind the headcode.
+const STRIP_ON=UNITS_ON;
 const PLANE_PHOTOS_ON=!KIDS&&new URLSearchParams(location.search).get('planephotos')!=='0';
 function planeAsk(e,d){const rows=Array.isArray(d.rows)?d.rows:[],get=l=>String(rows.find(x=>x&&x.label===l)?.value||'').trim();
   const reg=get('Registration').toUpperCase().replace(/[^A-Z0-9-]/g,'');

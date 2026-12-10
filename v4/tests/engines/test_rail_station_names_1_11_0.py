@@ -60,12 +60,34 @@ class Names(unittest.TestCase):
         self.assertEqual(self.rail.load_names(Path(self.tmp.name) / 'nothing.csv'), {})
 
 
+    def test_types_that_only_come_in_one_length(self):
+        # 1.11.1 (Rob 13:08): London Overground and the Underground send no carriage details
+        rail = self.rail
+        day = rail.uk_today()
+        rail.BOOKED[day] = {'A00001': ['EMU', '378'], 'A00002': ['EMU', '710'], 'A00003': ['EMU', '345'], 'A00004': ['EMU', '']}
+
+        def train(uid, toc):
+            t = {'headcode': '9B21', 'uid': uid, 'day': day, 'toc': toc, 'event': 'DEPARTURE', 'station': 'Canonbury', 'when': time.time() - 60,
+                 'variation': 'ON TIME', 'minutes': 0, 'lon': -0.09, 'lat': 51.55, 'terminated': False}
+            rail.STATE['trains']['T1'] = t
+            cars = rail.train_entity('T1', t, time.time())[0].get('cars')
+            return cars, [r['value'] for r in rail.details('rail:T1', True)['rows'] if r['label'] == 'Carriages']
+        self.assertEqual(train('A00001', '30'), (5, ['5 (always, on this type of train)']))
+        self.assertEqual(train('A00003', '33'), (9, ['9 (always, on this type of train)']))
+        self.assertEqual(train('', '91')[0], 7)
+        self.assertEqual(train('A00002', '30'), (None, []))                        # a 710 can be 4, 5 or 8: never guessed
+        self.assertEqual(train('A00004', '30'), (None, []))
+        # what the train company says always wins
+        rail.CONSIST.brief = lambda *a: {'cars': 2, 'classes': ['378'], 'units': []}
+        self.assertEqual(train('A00001', '30')[0], 2)
+
+
 class Page(unittest.TestCase):
     js = (V4 / 'hq/assets/hq.js').read_text()
 
-    def test_carriages_for_everyone_strip_still_a_preview(self):
+    def test_carriages_and_strip_for_everyone(self):
         self.assertIn("const UNITS_ON=!KIDS&&new URLSearchParams(location.search).get('units')!=='0';", self.js)
-        self.assertIn("const STRIP_ON=!KIDS&&new URLSearchParams(location.search).get('units')==='1';", self.js)
+        self.assertIn('const STRIP_ON=UNITS_ON;', self.js)
         self.assertIn('{cars:e.cars}', self.js)
 
     def test_credits_fit_and_name_the_source(self):

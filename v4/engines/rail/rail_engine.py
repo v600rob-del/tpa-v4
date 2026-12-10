@@ -53,7 +53,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-ENGINE_VERSION = '1.11.0'   # 1.11.0 (Rob 10 Dec 2026 13:01 "yes"): the station names people know (data/station-names.csv); 1.10.2 (Rob's copy-back 10 Dec 12:52, 17 errors): two timetable places on one spot; 1.10.1 (Rob 10 Dec 2026 12:39 "thats better"): new movement ready as soon as the track map and timetable are; 1.10.0 (Rob 10 Dec 2026 11:30): trains that move like trains, preview files only (movement.py); 1.9.4 (Rob 10 Dec 2026 10:38): Underground lines named, King's not King'S, operator said once; 1.9.3: no false splits/joins when a unit is listed stretch by stretch; 1.9.2: carriages feed diagnostics + start points from the right server; 1.9.1: carriages combined by time, where it splits/joins; 1.9.0 (Rob 9 Dec 2026, Group A preview): units, allocated class, find a unit, carriage strip; 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
+ENGINE_VERSION = '1.11.1'   # 1.11.1 (Rob 10 Dec 2026 13:08 "can we have that for all trains?"): carriages of types that only come in one length; 1.11.0 (Rob 10 Dec 2026 13:01 "yes"): the station names people know (data/station-names.csv); 1.10.2 (Rob's copy-back 10 Dec 12:52, 17 errors): two timetable places on one spot; 1.10.1 (Rob 10 Dec 2026 12:39 "thats better"): new movement ready as soon as the track map and timetable are; 1.10.0 (Rob 10 Dec 2026 11:30): trains that move like trains, preview files only (movement.py); 1.9.4 (Rob 10 Dec 2026 10:38): Underground lines named, King's not King'S, operator said once; 1.9.3: no false splits/joins when a unit is listed stretch by stretch; 1.9.2: carriages feed diagnostics + start points from the right server; 1.9.1: carriages combined by time, where it splits/joins; 1.9.0 (Rob 9 Dec 2026, Group A preview): units, allocated class, find a unit, carriage strip; 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
 COMPONENT = 'rail'
 CONTRACT = '1.0'
 ATTRIBUTION = ('Trains: contains information of Network Rail Infrastructure Limited (Data Feeds Licence) · platforms © OpenStreetMap contributors · '
@@ -1133,6 +1133,23 @@ def booked_class(t: dict):
     return '', ''
 
 
+# 1.11.1 (Rob 10 Dec 2026 13:08, the strip of carriages: "can we have that for all trains?"): some companies (London Overground,
+# the Underground) send no carriage details, but some of their trains only ever come in one length. Only those: a Class 710,
+# for one, can be 4, 5 or two 4s together, so it is left out. Used only when the train company has said nothing.
+ONE_LENGTH = {'378': 5, '345': 9}                     # booked class -> carriages (all 57 378s have 5; all 345s now have 9)
+ONE_LENGTH_LINE = {'90': 7, '91': 7, '93': 7}         # Underground: District (S7 stock) and Bakerloo (1972 stock)
+
+
+def one_length(t: dict) -> int:
+    """How many carriages this train must have, from its type alone (0 = cannot tell)."""
+    line = ONE_LENGTH_LINE.get(t.get('toc', ''))
+    if line:
+        return line
+    uid = train_uid(t)
+    entry = (BOOKED.get(t.get('day') or uk_today()) or {}).get(uid) if uid else None
+    return ONE_LENGTH.get(entry[1], 0) if entry and len(entry) > 1 and t.get('toc') in ('30', '33') else 0
+
+
 FASTEST = 56.0          # m/s (125 mph): the most a train is ever shown doing
 SLOWEST_CATCH_UP = 20.0 # m/s (45 mph): even a slow stretch may be caught up at this pace
 
@@ -2084,7 +2101,10 @@ def details(entity_id: str, units: bool = False) -> dict:
                 # 1.9.0 (Rob: "actual class in the box"): the train company has put a different class on it
                 at = next((i for i, r in enumerate(rows) if r['label'] == 'Train type'), len(rows) - 1)
                 rows.insert(at + 1, {'label': 'Allocated', 'value': ('Class ' + ' + '.join(b['classes']))[:120]})
-            rows.extend(CONSIST.rows_for(uid, day, time.time(), place_name))
+            said = CONSIST.rows_for(uid, day, time.time(), place_name)
+            rows.extend(said)
+            if not said and one_length(t):
+                add('Carriages', f'{one_length(t)} (always, on this type of train)')
         except Exception:
             pass
     if t.get('platform') and t.get('platformAt'):
@@ -2158,8 +2178,9 @@ def train_entity(tid: str, t: dict, now: float):
     if CONSIST is not None:              # 1.9.0: how many carriages (HQ draws the strip only on ?units=1 for now)
         try:
             b = CONSIST.brief(train_uid(t), t.get('day') or uk_today(), now)
-            if b and b['cars']:
-                entity['cars'] = min(30, b['cars'])
+            cars = b['cars'] if b and b['cars'] else one_length(t)      # 1.11.1
+            if cars:
+                entity['cars'] = min(30, cars)
         except Exception:
             pass
     if leg and now >= leg['start']:
