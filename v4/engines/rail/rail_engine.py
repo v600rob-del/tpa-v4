@@ -53,7 +53,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-ENGINE_VERSION = '1.9.3'   # 1.9.3: no false splits/joins when a unit is listed stretch by stretch; 1.9.2: carriages feed diagnostics + start points from the right server; 1.9.1: carriages combined by time, where it splits/joins; 1.9.0 (Rob 9 Dec 2026, Group A preview): units, allocated class, find a unit, carriage strip; 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
+ENGINE_VERSION = '1.9.4'   # 1.9.4 (Rob 10 Dec 2026 10:38): Underground lines named, King's not King'S, operator said once; 1.9.3: no false splits/joins when a unit is listed stretch by stretch; 1.9.2: carriages feed diagnostics + start points from the right server; 1.9.1: carriages combined by time, where it splits/joins; 1.9.0 (Rob 9 Dec 2026, Group A preview): units, allocated class, find a unit, carriage strip; 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
 COMPONENT = 'rail'
 CONTRACT = '1.0'
 ATTRIBUTION = ('Trains: contains information of Network Rail Infrastructure Limited (Data Feeds Licence) · platforms © OpenStreetMap contributors · '
@@ -230,6 +230,11 @@ def clean(text, limit: int) -> str:
     return re.sub(r'[\x00-\x1f\x7f]+', ' ', str(text or '')).strip()[:limit]
 
 
+def place_case(name: str) -> str:
+    """1.9.4: "King'S Cross" -> "King's Cross" (Python's title() puts a capital after an apostrophe)."""
+    return re.sub(r"(?<=\w)(['\u2019])S\b", r'\1s', name)
+
+
 # ---------------------------------------------------------------- station reference (v3 method)
 def _download(url: str, limit: int, login: str | None = None, timeout: int = 60) -> bytes:
     expected = urlsplit(url).hostname
@@ -322,7 +327,7 @@ def build_lookup(corpus_payload: bytes, naptan_payload: bytes) -> dict:
         if not re.fullmatch(r'\d{3,6}', stanox) or tiploc not in naptan:
             continue
         lat, lon = naptan[tiploc]
-        name = clean(item.get('NLCDESC') or item.get('NLCDESC16') or tiploc, 60).title() or tiploc
+        name = place_case(clean(item.get('NLCDESC') or item.get('NLCDESC16') or tiploc, 60).title()) or tiploc
         if stanox in stations and (stations[stanox][0], stations[stanox][1]) != (lat, lon):
             conflicts.add(stanox)
         else:
@@ -338,11 +343,11 @@ def load_reference() -> None:
         cached = json.loads(REFERENCE_FILE.read_text(encoding='utf-8'))
         if time.time() - cached.get('builtAt', 0) < REFERENCE_MAX_AGE and len(cached.get('stations', {})) >= 50 and cached.get('tiplocs'):
             with LOCK:
-                STATE['stations'] = {k.zfill(5): tuple(v) for k, v in cached['stations'].items()}
+                STATE['stations'] = {k.zfill(5): (v[0], v[1], place_case(v[2])) for k, v in cached['stations'].items()}   # 1.9.4: lists saved before it too
                 STATE['tiplocs'] = dict(cached['tiplocs'])
                 STATE['referenceError'] = ''
             return
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError, TypeError, IndexError):
         pass
     try:
         corpus = _download(CORPUS_SRC, MAX_CORPUS, USERNAME + ':' + PASSWORD)
@@ -393,7 +398,7 @@ def load_timing_points(path: Path = TIMING_POINTS_FILE) -> dict:
                     continue
                 stanox = stanox.zfill(5)   # the feed always sends 5 digits (e.g. Scotland 0xxxx)
                 if re.fullmatch(r'\d{5,6}', stanox) and math.isfinite(lat) and math.isfinite(lon) and 49 < lat < 61 and -9 < lon < 3:
-                    points[stanox] = (lat, lon, clean(row.get('name'), 60) or 'a timing point')
+                    points[stanox] = (lat, lon, place_case(clean(row.get('name'), 60)) or 'a timing point')
     except OSError:
         return {}
     return points
@@ -457,7 +462,7 @@ def restore_memory() -> int:
             item = {k: (cast(t.get(k)) if k in t else (False if cast is bool else cast())) for k, cast in TRAIN_FIELDS.items()}
         except (TypeError, ValueError):
             continue
-        item['station'] = clean(item['station'], 60)
+        item['station'] = place_case(clean(item['station'], 60))
         item['headcode'] = item['headcode'] if re.fullmatch(r'[0-9][A-Z][0-9]{2}', item['headcode']) else ''
         item['event'] = item['event'] if item['event'] in ('ARRIVAL', 'DEPARTURE', 'REPORT') else 'REPORT'
         item['variation'] = clean(item['variation'], 12).upper()
@@ -471,7 +476,7 @@ def restore_memory() -> int:
         item['uid'] = item['uid'] if re.fullmatch(r'[A-Z0-9 ]{6}', item['uid']) else ''
         item['uidBy'] = 'place' if item['uidBy'] == 'place' and item['uid'] else ''
         item['day'] = item['day'] if re.fullmatch(r'\d{4}-\d{2}-\d{2}', item['day']) else ''
-        item['nname'] = clean(item['nname'], 60)
+        item['nname'] = place_case(clean(item['nname'], 60))
         if not (0 < item['run'] <= 120 and 49 < item['nlat'] < 61 and -9 < item['nlon'] < 3):
             item.update(nlat=0.0, nlon=0.0, nname='', run=0)
         if not (now - DROP_AFTER < item['when'] < now + 180 and 49 < item['lat'] < 61 and -9 < item['lon'] < 3):
@@ -1643,7 +1648,9 @@ OPERATORS = {'02': 'JSD Rail Research & Development', '04': 'DB Cargo', '05': 'D
              '57': 'Go-Op', '59': 'On Route Logistics', '60': 'ScotRail', '61': 'LNER', '62': 'Fishbone Solutions', '64': 'Merseyrail',
              '65': 'Avanti West Coast', '71': 'Transport for Wales', '72': 'Legge Infrastructure Services', '74': 'Chiltern Railways',
              '79': 'c2c', '80': 'Southeastern', '84': 'South Western Railway', '85': 'Island Line', '86': 'Heathrow Express',
-             '88': 'Govia Thameslink Railway', '89': 'Locomotive Services', '92': 'Network Rail', '94': 'Ffestiniog Railway',
+             '88': 'Govia Thameslink Railway', '89': 'Locomotive Services',
+             # 1.9.4: Underground trains on Network Rail's lines (same list: 90 District Wimbledon, 91 Bakerloo, 93 District Richmond)
+             '90': 'District line', '91': 'Bakerloo line', '93': 'District line', '92': 'Network Rail', '94': 'Ffestiniog Railway',
              '95': 'Varamis Rail', '97': 'Direct Rail Services'}
 
 
@@ -1832,7 +1839,8 @@ def timetable_details(entity_id: str) -> dict:
     add('Train', head)
     add('Type', kind_of(t)[1])
     add('Train type', what)
-    add('Operator', OPERATORS.get(toc))
+    if not trip:                            # 1.9.4: the journey line already names the operator
+        add('Operator', OPERATORS.get(toc))
     add('Status', 'Timetable, not live')
     out['note'] = 'Shown where the timetable says it should be while the live train feed takes a short break.'
     return out
@@ -1865,7 +1873,8 @@ def details(entity_id: str, units: bool = False) -> dict:
     add('Train', t['headcode'])
     add('Type', kind_of(t)[1])
     add('Train type', what)
-    add('Operator', OPERATORS.get(t.get('toc', '')))
+    if not trip:                            # 1.9.4 (Rob 10 Dec, 1K14: shown twice): the journey line already names it
+        add('Operator', OPERATORS.get(t.get('toc', '')))
     if units and CONSIST is not None:      # 1.8.0: carriages, seats, top speed (+ the "More details" extras)
         with LOCK:
             uid = train_uid(t)
