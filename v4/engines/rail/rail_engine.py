@@ -53,7 +53,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-ENGINE_VERSION = '1.9.4'   # 1.9.4 (Rob 10 Dec 2026 10:38): Underground lines named, King's not King'S, operator said once; 1.9.3: no false splits/joins when a unit is listed stretch by stretch; 1.9.2: carriages feed diagnostics + start points from the right server; 1.9.1: carriages combined by time, where it splits/joins; 1.9.0 (Rob 9 Dec 2026, Group A preview): units, allocated class, find a unit, carriage strip; 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
+ENGINE_VERSION = '1.10.0'   # 1.10.0 (Rob 10 Dec 2026 11:30): trains that move like trains, preview files only (movement.py); 1.9.4 (Rob 10 Dec 2026 10:38): Underground lines named, King's not King'S, operator said once; 1.9.3: no false splits/joins when a unit is listed stretch by stretch; 1.9.2: carriages feed diagnostics + start points from the right server; 1.9.1: carriages combined by time, where it splits/joins; 1.9.0 (Rob 9 Dec 2026, Group A preview): units, allocated class, find a unit, carriage strip; 1.8.2: a carriages message listing no units clears that train; 1.8.1: carriages feed says why a message was unusable; 1.8.0 (Rob 9 Dec 2026): which carriages each train has, from the Rail Data Marketplace (consist.py)
 COMPONENT = 'rail'
 CONTRACT = '1.0'
 ATTRIBUTION = ('Trains: contains information of Network Rail Infrastructure Limited (Data Feeds Licence) · platforms © OpenStreetMap contributors · '
@@ -201,6 +201,16 @@ try:
 except Exception as _exc:     # a problem in the add-on must never stop the trains
     CONSIST = None
     print('Train units add-on not loaded:', type(_exc).__name__, flush=True)
+# 1.10.0 (Rob 10 Dec 2026 11:30 "yes, it currently would turn viewers away"): trains that move like trains - movement.py, in
+# its own preview files (rail/a/...), read only by the map page's test address ?trains=2 until he approves it
+try:
+    _spec = _ilu.spec_from_file_location('tpa_rail_movement', Path(__file__).resolve().parent / 'movement.py')
+    MOVEMENT = _ilu.module_from_spec(_spec)
+    _spec.loader.exec_module(MOVEMENT)
+    MOVER = MOVEMENT.Mover() if (os.environ.get('TPA_RAIL_MOVEMENT') or '1').strip() != '0' else None
+except Exception as _exc:     # a problem in the add-on must never stop the trains
+    MOVEMENT = MOVER = None
+    print('Train movement add-on not loaded:', type(_exc).__name__, flush=True)
 PLACED = {}            # 0.4.2: (lon, lat) of a station/timing point -> the nearest point on the track
 
 
@@ -1358,6 +1368,159 @@ def plan_onwards(t: dict, now: float):
             'ease': easing(calls and not drawn, stops_after)}
 
 
+def movement_sig(t: dict):
+    """1.10.0: everything a movement plan is made from; while it is the same, so is the plan."""
+    return (t['when'], t['event'], t.get('stanox'), t.get('nstanox'), t.get('run'), t.get('eta'), t['minutes'], t['variation'],
+            t.get('uid'), t['terminated'], t.get('platform'))
+
+
+def ask_ahead(stops: list, idx) -> None:
+    """1.10.0: a route is missing, so the next few are asked for with it (after a restart: all at once, not one a round)."""
+    here = None
+    for tiploc, _, _ in stops[idx:idx + 9] if idx is not None else ():
+        spot = place(tiploc)
+        if spot and here:
+            ask_route((round(here[0], 5), round(here[1], 5), round(spot[0], 5), round(spot[1], 5)))
+        here = spot or here
+
+
+def movement_plan(t: dict, now: float):
+    """1.10.0: from its last report on, the track a train takes next, with its booked stops and times (the rules of
+    plan_onwards, looked up several places ahead instead of one at a time)."""
+    M = MOVEMENT
+    plan = M.Plan(M.Line([drawn_at(t)[0]]), t['when'])
+    if t['terminated']:
+        return plan
+    uid = train_uid(t)
+    stops = stops_of(uid) if uid else []
+    far = now + M.HORIZON + 120
+    here, left, starts = (t['lat'], t['lon']), None, False       # left: when it set off, if a place on the way has no route
+    line, froms = None, []                                       # froms: the place each stretch set off from
+
+    def go(there, t0, t1, starts_, stops_, booked_) -> str:
+        """Adds the stretch from here to there: 'ok', 'wait' (its route is being worked out) or 'none'."""
+        nonlocal line, here
+        path = ask_route((round(here[0], 5), round(here[1], 5), round(there[0], 5), round(there[1], 5)))
+        if path is None:
+            plan.pending = bool(STATE['trackLoaded'])
+            return 'wait'
+        if not path:
+            return 'none'
+        path = movement_line(path)
+        if line is None:
+            line = M.Line(path)
+            s0 = 0.0
+        else:
+            was = plan.legs[-1]
+            s0 = line.join(path, was.stops)       # (may take a short out-and-back off the end of the stretch before)
+            if s0 is None:                        # it cannot turn round where it does not stop: that place's spot is on
+                plan.legs.pop()                   # another track, so it goes straight on from the place before
+                came = froms.pop()
+                line.cut(was.s0)
+                if not plan.legs:
+                    line = None
+                here = came
+                return go(there, was.t0, t1, was.starts, stops_, was.booked + booked_)
+            if was.s1 > s0:
+                plan.legs[-1] = M.Leg(was.s0, s0, was.t0, was.t1, was.starts, was.stops, was.booked)
+                plan.waits = [(min(w, s0), leave) for w, leave in plan.waits]
+        if line.length - s0 < 1.0:
+            return 'none'
+        plan.legs.append(M.Leg(s0, line.length, t0, t1, starts_, stops_, booked_))
+        froms.append(here)
+        return 'ok'
+
+    if t['event'] == 'DEPARTURE' and t.get('run') and t.get('nstanox'):
+        reached = t.get('eta') or (t['when'] + t['run'] * 60)
+        reached = max(reached, t['when'] + 15)
+        starts = not t.get('point') and calls_at(t, t.get('stanox', ''))
+        got = go((t['nlat'], t['nlon']), t['when'], reached, starts, calls_at(t, t['nstanox']), t['run'] * 60)
+        if got == 'wait':
+            ask_ahead(stops, index_of(stops, t['nstanox']) if stops else None)
+            return plan
+        if got == 'ok':
+            here = (t['nlat'], t['nlon'])
+        else:
+            left = t['when']
+        idx = index_of(stops, t['nstanox'], (index_of(stops, t.get('stanox', '')) or 0) - 1 if t.get('stanox') else -1) if stops else None
+        gone = False
+    else:
+        idx, reached = (index_of(stops, t.get('stanox', '')) if stops else None), t['when']
+        gone = t['event'] == 'DEPARTURE' or bool(t.get('point'))      # already on its way: nothing to wait for
+    base = uk_midnight(t.get('day') or uk_today())
+    delay = t['minutes'] * 60 * (1 if t['variation'] == 'LATE' else -1 if t['variation'] == 'EARLY' else 0)
+    wait = max(0, delay) if (t.get('headcode') or ' ')[0] in '129' else delay     # a passenger train never leaves early
+    while idx is not None and idx < len(stops) - 1 and len(plan.legs) < M.MAX_LEGS:
+        j = idx + 1
+        while j < len(stops) and j <= idx + 8 and place(stops[j][0]) is None:
+            j += 1
+        there = place(stops[j][0]) if j < len(stops) else None
+        if not there:
+            break
+        calls = (idx == 0 or stops[idx][2] > stops[idx][1]) and not gone
+        start = max(reached, base + stops[idx][2] + wait) if calls else reached
+        if start > t['when'] + ONWARD_LIMIT:
+            break
+        booked = max(20, stops[j][1] - stops[idx][2])
+        end = max(start + 20, base + stops[j][1] + delay)
+        if end - start > 3 * booked:                              # (never crawling: booked running time at most x3)
+            end = start + booked
+        if calls and line is not None and left is None:
+            plan.waits.append((line.length, start))
+        end = max(end, start + 0.8 * booked)                      # (nor faster than it ever could)
+        first = start if left is None else left
+        got = go((there[0], there[1]), first, end, (calls if left is None else starts), stops[j][2] > stops[j][1] or j == len(stops) - 1,
+                 booked + (start - first))
+        if got == 'wait':
+            ask_ahead(stops, j)
+            break
+        if got == 'ok':
+            here, left = (there[0], there[1]), None
+        elif left is None:                                        # no route to that place: straight on to the one after
+            left, starts = start, calls
+        idx, reached, gone = j, end, False
+        if end > far:
+            plan.open = j < len(stops) - 1
+            break
+    if line is not None:
+        plan.line = line
+    return plan
+
+
+MOVE_LINES: dict = {}                 # id(route) -> (route, the same thinned to 2 m) while the route is kept
+
+
+def movement_line(path: list) -> list:
+    got = MOVE_LINES.get(id(path))
+    if got is None or got[0] is not path:
+        got = (path, MOVEMENT.straighten(thin(path, 2.0)))
+        MOVE_LINES[id(path)] = got
+    return got[1]
+
+
+def movement_item(entity: dict, tid: str, t: dict, now: float):
+    """1.10.0: (entity drawn by the new movement, [lat, lon] now, box its track covers)."""
+    t = dict(t)
+    if t.get('cancelled'):
+        MOVER.shown.pop(tid, None)
+        return entity, (t['lat'], t['lon']), None
+    track = MOVER.track(tid, movement_sig(t), lambda: movement_plan(t, now), now)
+    if not track:
+        return entity, (t['lat'], t['lon']), None
+    out = {k: v for k, v in entity.items() if k != 'motion'}
+    out['observedAt'] = iso(t['when'])
+    last = track[-1]
+    moving = any(q[1] != last[1] or q[2] != last[2] for q in track) and last[0] > now - 1
+    at = track[0] if moving else last
+    out['position'] = {'lon': at[1], 'lat': at[2], 'headingDeg': None}
+    if not moving:
+        return out, (last[2], last[1]), None
+    out['motion'] = {'mode': 'timed', 'points': [[q[1], q[2]] for q in track], 'times': [q[0] for q in track]}
+    i = next((i for i, q in enumerate(track) if q[0] >= now), len(track) - 1)
+    lats, lons = [q[2] for q in track], [q[1] for q in track]
+    return out, (track[i][2], track[i][1]), (min(lats), min(lons), max(lats), max(lons))
+
+
 def onward_loop() -> None:
     while True:
         time.sleep(5)
@@ -1427,6 +1590,7 @@ def handle_td(item: dict, now: float) -> None:
             STATE['tdPlatforms'] += 1
         if arriving and t.get('nstanox') == stanox and t['event'] == 'DEPARTURE' and t.get('run'):
             eta = when + off
+            t['eta'] = eta                      # 1.10.0: as the signals said it, before today's map is allowed for
             # 0.9.0 (owner 11:42 "a heck of a sprint", 12:24 "some accuracy info that makes trains whizz about"): the map
             # never squeezes the rest of a journey into less time than a believable speed allows. A train that is
             # behind catches up at that pace and pulls in a little later on the map, instead of rocketing there.
@@ -2168,6 +2332,7 @@ MAX_TILES_PER_TRAIN = 64
 PUBLISH = {'state': 'off' if not TILES_DIR else 'starting', 'rounds': 0, 'last': None, 'recent': [], 'error': ''}
 TILE_LAST: dict = {}                  # (size, row, col) -> hash of the text last written
 THINNED: dict = {}                    # id(path list) -> (path, thinned copy) for paths still in ROUTES
+MOVE_MEMO: dict = {}                  # 1.10.0: train id -> (entity, text, squares) for the preview files
 ITEM_MEMO: dict = {}                  # train id -> (entity, k, box, tt, small text, big text): unchanged trains not re-packed
 
 
@@ -2309,6 +2474,34 @@ def publish_round() -> dict:
         for c in cells(TILE_BIG, k[0], k[1], box):
             big.setdefault(c, []).append(text_big)
 
+    ahead: dict = {}                                  # 1.10.0: the preview files (a/...), new movement
+    move = {'cpu': 0.0, 'moving': 0, 'trains': 0}
+
+    def add_ahead(entity, tid, t):
+        c0 = time.thread_time()
+        try:
+            item, k, box = movement_item(entity, tid, t, now)
+        except Exception as exc:                      # one train's plan must never stop the rest: it is drawn as today
+            MOVER.counts['errors'] += 1
+            MOVER.counts['lastError'] = (type(exc).__name__ + ': ' + str(exc))[:120]
+            MOVER.shown.pop(tid, None)
+            item, k, box = entity, (t['lat'], t['lon']), stretch_box(t)
+        memo = MOVE_MEMO.get(tid)
+        if memo and memo[0] == item:                  # the same track as last time: the same text, in the same squares
+            text, where = memo[1], memo[2]
+        else:
+            text = '{"k":' + json.dumps([round(k[0], 6), round(k[1], 6)], separators=(',', ':')) \
+                + (',"x":' + json.dumps([round(v, 6) for v in box], separators=(',', ':')) if box is not None else '') \
+                + ',"e":' + json.dumps(item, separators=(',', ':')) + '}'
+            where = cells(TILE_SMALL, k[0], k[1], box)
+            MOVE_MEMO[tid] = (item, text, where)
+        for c in where:
+            ahead.setdefault(c, []).append(text)
+        move['moving'] += 'motion' in item
+        move['trains'] += 1
+        move['cpu'] += time.thread_time() - c0
+
+    live_ids = set()
     for tid, t in trains:
         if not still_shown(t, now):
             continue
@@ -2317,18 +2510,33 @@ def publish_round() -> dict:
         on_platform += on_plat
         moving += 'motion' in entity
         add(entity, (t['lat'], t['lon']), stretch_box(t), False)
+        if MOVER is not None:
+            live_ids.add(tid)
+            add_ahead(entity, tid, t)
     for b in booked_now:
         add(timetable_entity(b, now), b['at'], timetable_box(b), True)
+        if MOVER is not None:
+            memo = ITEM_MEMO['rail:TT' + b['uid'].replace(' ', '_')]
+            for c in cells(TILE_SMALL, b['at'][0], b['at'][1], timetable_box(b)):
+                ahead.setdefault(c, []).append(memo[4])
+    if MOVER is not None:
+        MOVER.forget(live_ids)
+        for k in [k for k in MOVE_MEMO if k not in live_ids]:
+            del MOVE_MEMO[k]
     # 1.7.1 (Rob's copy-back 18 Nov 16:37: "ERROR RuntimeError: dictionary changed size during iteration"): route_loop adds
     # routes under LOCK, so they are read under LOCK too (a route landing mid-read failed the whole round)
     with LOCK:
         live = {id(r) for r in ROUTES.values() if r}
     for k in [k for k in THINNED if k not in live]:
         del THINNED[k]
+    for k in [k for k in MOVE_LINES if k not in live]:
+        del MOVE_LINES[k]
     for k in [k for k in ITEM_MEMO if k not in seen]:
         del ITEM_MEMO[k]
     written = packed_bytes = largest = 0
-    for name, tiles in (('s', small), ('b', big)):
+    c_ahead = 0.0
+    for name, tiles in (('s', small), ('b', big), ('a', ahead)):
+        c0 = time.thread_time()
         folder = _folder(root / name)
         for (r, c), parts in tiles.items():
             text = '[' + ','.join(parts) + ']'
@@ -2343,6 +2551,7 @@ def publish_round() -> dict:
         for gone in [k for k in TILE_LAST if k[0] == name and (k[1], k[2]) not in tiles]:
             _tile_remove(folder / f'{gone[1]}_{gone[2]}.json')
             del TILE_LAST[gone]
+        c_ahead = time.thread_time() - c0
     write_counts(root, counted, now)
     meta = {'v': 1, 'updatedAt': round(now, 1), 'health': frame_out['health'], 'notice': notice or '',
             'scheduled': bool(frame_out.get('scheduled')), 'attribution': ATTRIBUTION,
@@ -2350,6 +2559,8 @@ def publish_round() -> dict:
             'listening': h == 'ready' and not notice and connected_for < 600,
             'small': list(TILE_SMALL), 'big': list(TILE_BIG), 'smallBelowSpan': SMALL_BELOW_SPAN, 'maxSpan': MAX_VIEW_SPAN,
             'maxPerView': MAX_PER_VIEW, 'every': PUBLISH_EVERY}
+    if MOVER is not None:
+        meta['ahead'] = 1                             # 1.10.0: a/... files are there (the page's ?trains=2)
     if frame_out.get('noticeDetail'):
         meta['noticeDetail'] = frame_out['noticeDetail']
     _tile_write(root / 'meta.json', json.dumps(meta, separators=(',', ':')))
@@ -2358,7 +2569,9 @@ def publish_round() -> dict:
     return {'at': iso(now), 'cpuSeconds': round(time.thread_time() - t_cpu, 2), 'wallSeconds': round(time.monotonic() - t_wall, 2),
             'trains': shown, 'moving': moving, 'onPlatform': on_platform, 'timetableTrains': len(booked_now),
             'tilesSmall': len(small), 'tilesBig': len(big), 'tilesWritten': written,
-            'packedKbWritten': round(packed_bytes / 1024), 'largestKb': round(largest / 1024, 1)}
+            'packedKbWritten': round(packed_bytes / 1024), 'largestKb': round(largest / 1024, 1),
+            **({'newMovement': {'moving': move['moving'], 'of': move['trains'], 'cpuSeconds': round(move['cpu'] + c_ahead, 2), **MOVER.counts}}
+               if MOVER is not None else {})}
 
 
 def publish_summary() -> dict:
