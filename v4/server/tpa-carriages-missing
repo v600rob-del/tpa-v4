@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""tpa-carriages-missing  (Rob 10 Dec 2026 10:25, LNER steady at five short) - look-only: changes and restarts nothing.
+
+Which trains on the map have no carriage details, and why, for the companies that do send them. Reads only the files the
+trains engine saves about once a minute, so a train that has just started or finished can differ from the map.
+  curl -fsSL https://raw.githubusercontent.com/v600rob-del/tpa-v4/<commit>/v4/server/tpa-carriages-missing | sudo python3 -
+"""
+import ast
+import json
+import os
+import sys
+import time
+from collections import Counter
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+DATA = Path(os.environ.get('TPA_CHECK_DATA') or '/var/lib/tpa/rail')
+ENGINE = Path(os.environ.get('TPA_CHECK_ENGINE') or '/opt/tpa/layers/rail/v4/engines/rail/rail_engine.py')
+UK = ZoneInfo('Europe/London')
+MOST_PER_COMPANY = 12
+WHY = {'nolink': "TPA has not linked it to a timetable entry, so it can't be looked up",
+       'otherday': 'the feed has this train, but only under another date',
+       'otherid': 'the feed seems to have it under a different timetable number',
+       'nothing': 'the feed holds nothing for it (never sent, or sent and then withdrawn)'}
+KIND = {'1': 'passenger', '2': 'passenger', '9': 'passenger', '3': 'priority/empty', '5': 'empty train', '0': 'engine only'}
+
+
+def say(text):
+    print(text, file=sys.stderr, flush=True)
+
+
+def read(name):
+    say(f'  reading {name} ...')
+    return json.loads((DATA / name).read_text(encoding='utf-8'))
+
+
+def names_from_engine():
+    """The company lists, read (never run) from the installed trains engine."""
+    out = {}
+    for node in ast.parse(ENGINE.read_text(encoding='utf-8')).body:
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], 'id', '') in ('OPERATORS', 'ATOC_OF'):
+            out[node.targets[0].id] = ast.literal_eval(node.value)
+    return out['OPERATORS'], out['ATOC_OF']
+
+
+def clock(ts):
+    return datetime.fromtimestamp(ts, UK).strftime('%H:%M') if ts else '?'
+
+
+def span(info):
+    """When the feed says this train starts and ends (either way it may have been saved)."""
+    al = info.get('al') or info.get('legs') or []
+    return (min(x[0] for x in al), max(x[1] for x in al)) if al else (0, 0)
+
+
+def main():
+    now = time.time()
+    today = datetime.fromtimestamp(now, UK)
+    days = [(today + timedelta(days=n)).strftime('%Y-%m-%d') for n in (-1, 0, 1)]
+    today = days[1]
+    say('Look-only check, about 10 seconds. Nothing is changed.')
+    operators, atoc_of = names_from_engine()
+    live, units = read('trains-last-30-min.json'), read('train-units.json')
+    booked = (read('booked-classes.json').get('days') or {}).get(today) or {}
+    ref = read('station-reference.json')
+    store, tiplocs = units.get('trains') or {}, ref.get('tiplocs') or {}
+    stations = {k.zfill(5): v for k, v in (ref.get('stations') or {}).items()}
+    uid_of, head_of, stops = booked.get('#uidOf') or {}, booked.get('#headOf') or {}, booked.get('#stops') or {}
+
+    def place(code):
+        st = stations.get(str(tiplocs.get(code, '')).zfill(5))
+        return st[2] if st else (code or '?')
+
+    def uid_for(t):                       # the same rule as the engine's train_uid()
+        atoc = atoc_of.get(t.get('toc', ''), '')
+        return t.get('uid') or (uid_of.get(t['headcode'] + '|' + atoc, '') if atoc and t.get('headcode') else '')
+
+    trains = [t for t in (live.get('trains') or {}).values() if not t.get('terminated')]
+    heads = {}                            # headcode -> today's feed entries with it
+    for key, text in store.items():
+        if key.endswith('|' + today):
+            info = json.loads(text)
+            heads.setdefault(info.get('h', ''), []).append((key[:6], info))
+    claimed = {uid_for(t) for t in trains}
+    by, missing, unknown = {}, {}, Counter()
+    for t in trains:
+        who = operators.get(t.get('toc', ''), '') or 'Unknown'
+        uid, day = uid_for(t), t.get('day') or today
+        row = by.setdefault(who, [0, 0])
+        row[1] += 1
+        if uid and f'{uid}|{day}' in store:
+            row[0] += 1
+            continue
+        if who == 'Unknown':
+            unknown[(t.get('toc') or 'no code', KIND.get((t.get('headcode') or ' ')[0], 'freight/other'))] += 1
+        ends = (stops.get(uid) or '').split(';') if uid else []
+        ends = (ends[0].split(',')[0], ends[-1].split(',')[0]) if ends and ends[0] else ('', '')
+        ours = {'TL', 'GN', 'SN', 'GX'} if t.get('toc') == '88' else {atoc_of.get(t.get('toc', ''), '')} - {''}
+        twin = None
+        for other, info in heads.get(t.get('headcode') or '-', []):
+            a, b = span(info)
+            same_company = (head_of.get(other) or '|').split('|')[1] in ours
+            same_ends = any(x and x == y for x, y in zip(ends, (info.get('o'), info.get('d'))))
+            if other not in claimed and a - 1800 <= now <= b + 3600 and (same_company or same_ends):
+                twin = (other, info)
+                break
+        dated = [d for d in days if uid and d != day and f'{uid}|{d}' in store]
+        # yesterday's or tomorrow's run of a daily train is a different train: only odd if its times cover now
+        dated = [d for d in dated if span(json.loads(store[f'{uid}|{d}']))[0] - 1800 <= now <= span(json.loads(store[f'{uid}|{d}']))[1] + 3600]
+        why = 'otherday' if dated else 'otherid' if twin else 'nothing' if uid else 'nolink'
+        missing.setdefault(who, []).append((t, uid, day, ends, why, dated, twin))
+
+    print('================ COPY FROM HERE ================')
+    print(f'tpa-carriages-missing 1.0 at {clock(now)} UK time')
+    print(f"files saved: trains {clock(live.get('savedAt'))}, carriages {clock(units.get('savedAt'))}; feed entries for today: "
+          f"{sum(1 for k in store if k.endswith('|' + today))}")
+    senders = sorted((w for w in missing if by[w][0]), key=lambda w: -len(missing[w]))
+    total = [m for w in senders for m in missing[w]]
+    print(f'missing from companies that do send details: {len(total)}')
+    for code, n in Counter(m[4] for m in total).most_common():
+        print(f'  {n}: {WHY[code]}')
+    print('what kind of train they are: ' + (', '.join(
+        f'{k} {n}' for k, n in Counter(KIND.get((m[0].get('headcode') or ' ')[0], 'other') for m in total).most_common()) or 'none'))
+    for who in senders:
+        print(f'{who}: {by[who][0]} of {by[who][1]} have details')
+        for t, uid, day, ends, why, dated, twin in missing[who][:MOST_PER_COMPANY]:
+            kit = booked.get(uid) or ['', '']
+            route = f'{place(ends[0])} to {place(ends[1])}' if ends[0] else 'route not known'
+            print(f"  {t.get('headcode') or '????'} {KIND.get((t.get('headcode') or ' ')[0], 'other')}, {route}"
+                  f" | last at {t.get('station') or '?'} {clock(t.get('when'))}{' CANCELLED' if t.get('cancelled') else ''}"
+                  f" | id {uid or 'none'}{' (by place)' if t.get('uidBy') == 'place' else ''} {day}"
+                  f" | booked {'/'.join(x for x in kit if x) or '?'} | {why}"
+                  + (f' {dated[0]}' if dated else '')
+                  + (f" {twin[0]} {place(twin[1].get('o'))} to {place(twin[1].get('d'))} {clock(span(twin[1])[0])}-{clock(span(twin[1])[1])}"
+                     if twin else ''))
+        if len(missing[who]) > MOST_PER_COMPANY:
+            print(f'  ... and {len(missing[who]) - MOST_PER_COMPANY} more')
+    print('"Unknown" company trains: ' + (', '.join(f'{toc} {kind} {n}' for (toc, kind), n in unknown.most_common(12)) or 'none'))
+    print('================ COPY TO HERE ==================')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, ValueError, KeyError) as exc:
+        print('================ COPY FROM HERE ================')
+        print(f'The check could not finish (nothing was changed): {type(exc).__name__}: {str(exc)[:200]}')
+        print('================ COPY TO HERE ==================')
+        sys.exit(1)
