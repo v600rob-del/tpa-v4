@@ -1,0 +1,197 @@
+{
+ "about": "TPA HQ 4.144.0 (Rob 11 Dec 2026 23:04-23:20, 'Hand-checked London list'): boats Commons files by name only, matched by hand to their MMSI number (Open Waters AIS, Thames list 11 Dec 23:19): exact name (AIS spellings kept, e.g. MILLENIUM), the folder's photos taken on the London Thames (Yarmouth Belle: Teddington/Kingston), and a length that fits. Add a boat: its 9-digit MMSI, its name as its AIS sends it, its Commons folder.",
+ "ships": {
+  "235056987": {
+   "name": "AURORA CLIPPER",
+   "category": "Aurora Clipper (ship, 2008)"
+  },
+  "232044560": {
+   "name": "CELESTIAL CLIPPER",
+   "category": "Celestial Clipper (ship 2023)"
+  },
+  "232043461": {
+   "name": "EARTH CLIPPER",
+   "category": "Earth Clipper (ship, 2023)"
+  },
+  "235053516": {
+   "name": "GOLDEN FLAME",
+   "category": "Golden Flame (ship, 1980)"
+  },
+  "235053514": {
+   "name": "GOLDEN JUBILEE",
+   "category": "Golden Jubilee (ship, 1985)"
+  },
+  "235054918": {
+   "name": "GOLDEN SPIRIT",
+   "category": "Golden Spirit (ship, 1990s)"
+  },
+  "235053188": {
+   "name": "HURRICANE CLIPPER",
+   "category": "Hurricane Clipper (ship, 2001)"
+  },
+  "232008821": {
+   "name": "JUPITER CLIPPER",
+   "category": "Jupiter Clipper (ship, 2017)"
+  },
+  "232008822": {
+   "name": "MERCURY CLIPPER",
+   "category": "Mercury Clipper (ship, 2017)"
+  },
+  "235056991": {
+   "name": "METEOR CLIPPER",
+   "category": "Meteor Clipper (ship, 2008)"
+  },
+  "235057011": {
+   "name": "MONSOON CLIPPER",
+   "category": "Monsoon Clipper (ship, 2007)"
+  },
+  "235003346": {
+   "name": "MOON CLIPPER",
+   "category": "Moon Clipper (ship, 2001)"
+  },
+  "235112742": {
+   "name": "NEPTUNE CLIPPER",
+   "category": "Neptune Clipper (ship, 2015)"
+  },
+  "235053185": {
+   "name": "STAR CLIPPER",
+   "category": "Star Clipper (ship, 1991)"
+  },
+  "235003348": {
+   "name": "SUN CLIPPER",
+   "category": "Sun Clipper (ship, 2001)"
+  },
+  "235057012": {
+   "name": "TORNADO CLIPPER",
+   "category": "Tornado Clipper (ship, 2007)"
+  },
+  "235053178": {
+   "name": "TWIN STAR",
+   "category": "Twin Star (ship, 1976)"
+  },
+  "235056986": {
+   "name": "TYPHOON CLIPPER",
+   "category": "Typhoon Clipper (ship, 2007)"
+  },
+  "232019499": {
+   "name": "VENUS CLIPPER",
+   "category": "Venus Clipper (ship, 2019)"
+  },
+  "235054916": {
+   "name": "CITY ALPHA",
+   "category": "City Alpha (ship, 1982)"
+  },
+  "235054920": {
+   "name": "CITY DELTA",
+   "category": "City Delta (ship, 2002)"
+  },
+  "235052123": {
+   "name": "MILLENNIUM CITY",
+   "category": "Millennium City (ship, 1999)"
+  },
+  "235092958": {
+   "name": "MILLENNIUM DIAMOND",
+   "category": "Millennium Diamond (ship, 2012)"
+  },
+  "235052131": {
+   "name": "MILLENIUM OF LONDON",
+   "category": "Millennium of London (ship, 1996)"
+  },
+  "235052119": {
+   "name": "MILLENIUM OF PEACE",
+   "category": "Millennium of Peace (ship, 1999)"
+  },
+  "235052106": {
+   "name": "MILLENNIUM TIME",
+   "category": "Millennium Time (ship, 1999)"
+  },
+  "232017796": {
+   "name": "BEN WOOLLACOTT",
+   "category": "Ben Woollacott (ship, 2018)"
+  },
+  "232017797": {
+   "name": "DAME VERA LYNN",
+   "category": "Dame Vera Lynn (ship, 2018)"
+  },
+  "232061638": {
+   "name": "SILVER RAVEN",
+   "category": "Silver Raven (ship, 1984)"
+  },
+  "232005583": {
+   "name": "THOMAS DOGGETT",
+   "category": "Thomas Doggett (ship, 2017)"
+  },
+  "235054851": {
+   "name": "SAPELE",
+   "category": "Sapele (ship, 2006)"
+  },
+  "235056272": {
+   "name": "SARPEDON",
+   "category": "Sarpedon (ship, 2001)"
+  },
+  "232017999": {
+   "name": "IRENE",
+   "category": "Irene (tugboat, 1963)"
+  },
+  "235055123": {
+   "name": "DIXIE QUEEN",
+   "category": "Dixie Queen (ship, 1968)"
+  },
+  "235054658": {
+   "name": "THAMES PRINCESS",
+   "category": "Thames Princess (ship, 1986)"
+  },
+  "235054307": {
+   "name": "LONDON ROSE",
+   "category": "London Rose (ship, 1977)"
+  },
+  "235054304": {
+   "name": "AVONTUUR IV",
+   "category": "Avontuur IV (ship, 1988)"
+  },
+  "235054955": {
+   "name": "SILVER STURGEON",
+   "category": "Silver Sturgeon (ship, 1997)"
+  },
+  "235054667": {
+   "name": "SILVER BONITO",
+   "category": "Silver Bonito (ship, 1983)"
+  },
+  "235054674": {
+   "name": "SILVER BARRACUDA",
+   "category": "Silver Barracuda (ship, 1977)"
+  },
+  "235058408": {
+   "name": "YARMOUTH BELLE",
+   "category": "Yarmouth Belle (ship, 1892)"
+  },
+  "235056225": {
+   "name": "DUTCH MASTER",
+   "category": "Dutch Master (ship, 1961)"
+  },
+  "235055109": {
+   "name": "ERASMUS",
+   "category": "Erasmus (ship, 1975)"
+  },
+  "235055003": {
+   "name": "MERCIA",
+   "category": "Mercia (ship, 1984)"
+  },
+  "235054999": {
+   "name": "MERCURIA",
+   "category": "Mercuria (ship, 2006)"
+  },
+  "235055144": {
+   "name": "EDWARDIAN",
+   "category": "The Edwardian (ship, 1985)"
+  },
+  "235097195": {
+   "name": "VISCOUNT",
+   "category": "Viscount (ship, 1908)"
+  },
+  "235103697": {
+   "name": "SVITZER LONDON",
+   "category": "Svitzer London (tugboat, 2014)"
+  }
+ }
+}

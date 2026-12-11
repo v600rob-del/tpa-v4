@@ -38,7 +38,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.2.0'   # 0.2.0 (Rob 11 Dec 2026 22:46, YARMOUTH BELLE on the Thames): a boat under 45 m gets a small-boat typical photo (never an ocean freighter); the destination said to be as typed by the crew; 0.1.3 (Rob 11 Dec 17:06): port codes said as names (GBSOU -> Southampton), types with a capital letter; 0.1.2 (Rob 11 Dec 16:54-17:00): HQ's photo finder also gets the IMO number (Commons files ships under it); 0.1.1 (live look 11 Dec 16:46): the ETA ships send (month-day hours:minutes) said properly; a past ETA not shown
+ENGINE_VERSION = '0.2.1'   # 0.2.1 (Rob 11 Dec 2026 23:04): HQ's photo finder also gets where the boat is and its length (same-name sense check); 0.2.0 (Rob 11 Dec 2026 22:46, YARMOUTH BELLE on the Thames): a boat under 45 m gets a small-boat typical photo (never an ocean freighter); the destination said to be as typed by the crew; 0.1.3 (Rob 11 Dec 17:06): port codes said as names (GBSOU -> Southampton), types with a capital letter; 0.1.2 (Rob 11 Dec 16:54-17:00): HQ's photo finder also gets the IMO number (Commons files ships under it); 0.1.1 (live look 11 Dec 16:46): the ETA ships send (month-day hours:minutes) said properly; a past ETA not shown
 COMPONENT = 'sea'
 CONTRACT = '1.0'
 ATTRIBUTION = ('Ships: Open Waters AIS (openwaters.io/ais) - contains information from the Open Waters AIS volunteer '
@@ -640,7 +640,10 @@ def photo_folder(mmsi: str) -> dict:
     with LOCK:
         x = STATE['ships'].get(mmsi)
     imo = re.sub(r'\D', '', str(info.get('imo') or ''))
-    return {'mmsi': mmsi, 'category': cat, 'image': img, 'imo': imo if len(imo) == 7 else '', 'name': x['name'] if x else ''}
+    length = num(info.get('length'), 1, 500)
+    # 0.2.1 (Rob 11 Dec 2026 23:04): where the boat is and its length, for HQ's same-name sense check
+    return {'mmsi': mmsi, 'category': cat, 'image': img, 'imo': imo if len(imo) == 7 else '', 'name': x['name'] if x else '',
+            'lat': round(x['lat'], 5) if x else None, 'lon': round(x['lon'], 5) if x else None, 'length': length}
 
 
 class Handler(BaseHTTPRequestHandler):

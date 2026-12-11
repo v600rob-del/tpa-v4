@@ -27,6 +27,7 @@ How it works:
 from __future__ import annotations
 
 import hashlib
+import math
 import html
 import json
 import re
@@ -725,8 +726,38 @@ SHIP_TYPICAL = {
     'small-cargo': ('File:Thames gravel barge.jpg', 'a typical barge'),
     'small-other': ("File:Workboat 'Mowgli' moored at Padstow - geograph.org.uk - 1294275.jpg", 'a typical small boat'),
 }
-SHIP_RULES = 2     # 4.143.0: "no photo" answers made before the Wikidata step are looked up again
+SHIP_RULES = 3     # 4.143.0: "no photo" answers made before the Wikidata step are looked up again; 4.144.0: and before
+                   # the name match
+NAME_NEAR_KM = 30  # 4.144.0: a same-name photo taken this close to where the boat is now: probably this boat
+LOOSE_NEAR_KM = 15 # 4.144.0: a loose file (in no folder of its own) must be this close
+SIZE_SLACK = 0.2   # 4.144.0: a same-name ship whose recorded length is within 20%: probably this boat
+SHIP_WORDS = re.compile(r'\b(ship|boat|vessel|ferry|launch|tug|yacht|steamer|barge|clipper|cruiser|lifeboat|\d{4})\b', re.I)
 WIKIDATA = 'https://query.wikidata.org/sparql'
+def num(v):
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    return x if math.isfinite(x) else None
+
+
+def km_between(a1, o1, a2, o2) -> float:
+    p1, p2 = math.radians(a1), math.radians(a2)
+    h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(o2 - o1) / 2) ** 2
+    return 12742 * math.asin(min(1.0, math.sqrt(h)))
+
+
+def load_ship_list(path=None) -> dict:
+    """4.144.0 (Rob 11 Dec 2026 23:04, "Hand-checked London list"): MMSI -> Commons folder, each matched and checked by
+    hand (name, size and where the boat sails), for boats Commons files by name only."""
+    try:
+        d = json.loads(Path(path or Path(__file__).with_name('data') / 'ship-photo-list.json').read_text(encoding='utf-8'))
+        return {k: v for k, v in (d.get('ships') or {}).items() if re.fullmatch(r'\d{9}', k) and isinstance(v, dict)}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+SHIP_LIST = load_ship_list()
 SHIP_FILE = re.compile(r'(?:^|/)(?:File:)?([^/|#?]{3,200}\.(?:jpe?g|png))$', re.I)
 
 
@@ -778,6 +809,8 @@ class ShipFinder(Finder):
             return {'state': 'none'}
         out = {'state': 'found', 'src': '/api/v4/shipphoto/img/' + rec['file'], 'credit': rec.get('credit', ''),
                'licence': rec.get('licence', ''), 'page': rec.get('page', ''), 'plate': str(rec.get('name', ''))[:40]}
+        if rec.get('probably'):                   # 4.144.0: found by its name, with a sense check
+            out['like'] = 'Probably this boat: ' + str(rec['probably'])[:70]
         if n.startswith('T_'):
             out['like'] = 'Not this ship: ' + SHIP_TYPICAL[n[2:]][1]
         return out
@@ -808,6 +841,9 @@ class ShipFinder(Finder):
         got = self.folder_for(n[1:]) if self.folder_for else {}
         got = got if isinstance(got, dict) else {}
         cat = re.sub(r'^Category:', '', str(got.get('category') or '').strip(), flags=re.I)[:200]
+        known = SHIP_LIST.get(n[1:])              # 4.144.0: the hand-checked list (London boats) comes first
+        if known and known.get('category'):
+            cat = known['category']
         name = str(got.get('name') or '')[:40]
         pages = []
         if cat and not any(ord(c) < 32 for c in cat):
@@ -834,10 +870,109 @@ class ShipFinder(Finder):
                 info = self.call(action='query', titles='File:' + m.group(1).replace('_', ' '), prop='imageinfo',
                                  iiprop='url|extmetadata|timestamp|mime', iiurlwidth=THUMB_W)
                 best = self._pick((info.get('query') or {}).get('pages', []))
+        probably = ''
+        if not best:
+            best, probably = self.by_name(name, got)            # 4.144.0
         rec = self._keep(n, best)
+        if rec.get('state') == 'found' and probably:
+            rec['probably'] = probably
         rec['name'] = name
         rec['shiprules'] = SHIP_RULES
         return rec
+
+    def by_name(self, name, got):
+        """4.144.0 (Rob 11 Dec 2026 23:04, "London tourists would want to see what they were getting on"; ticked "Name match
+        with sense check"): Commons often files a boat under its name only, with no number (Thames Clippers: 22 boat
+        folders). A folder named exactly after the boat ("Hurricane Clipper (ship, 2001)") is used only when a sense check
+        passes: its Wikidata length is within 20% of the boat's, or a photo in it was taken within 30 km of where the boat is
+        now. Names are shared (a Thames Clipper and a 115 m cruise ship are both "Star Clipper"): a folder whose Wikidata
+        gives another MMSI or IMO is never used. A boat named in two or more words may also get a loose photo (in no folder:
+        "Yarmouth Belle - geograph.org.uk") taken within 15 km of it. Returns (best, why) - why is shown on the photo."""
+        plain = re.sub(r'[^a-z0-9]', '', str(name or '').lower())
+        if len(plain) < 4:
+            return [], ''
+        lat, lon, length = num(got.get('lat')), num(got.get('lon')), num(got.get('length'))
+        mmsi, imo = re.sub(r'\D', '', str(got.get('mmsi') or '')), re.sub(r'\D', '', str(got.get('imo') or ''))
+        res = self.call(action='query', list='search', srnamespace='14', srlimit='20', srsearch=f'intitle:"{name}"')
+        folders = []
+        for h in (res.get('query') or {}).get('search', []):
+            t = str(h.get('title', ''))[9:]
+            base, _, rest = t.partition('(')
+            if rest and re.sub(r'[^a-z0-9]', '', base.lower()) == plain and SHIP_WORDS.search(rest):
+                folders.append(t)
+        facts = self.wikidata_facts(folders[:6]) if folders else {}
+        scored = []
+        for t in folders[:6]:
+            f = facts.get(t, {})
+            if (f.get('mmsi') and mmsi and mmsi not in f['mmsi']) or (f.get('imo') and len(imo) == 7 and imo not in f['imo']):
+                continue                          # Wikidata says it's another boat
+            pages = self.files_in(t)
+            why = ''
+            if length and f.get('length') and abs(f['length'] - length) <= SIZE_SLACK * length:
+                why = 'same name and size'
+            elif lat is not None and lon is not None and self.near(pages, lat, lon, NAME_NEAR_KM):
+                why = 'same name, photographed nearby'
+            best = self._pick(pages) if why else []
+            if best:
+                scored.append((abs((f.get('length') or 0) - (length or 0)) if why.endswith('size') else 1e9, best, why))
+        if scored:
+            scored.sort(key=lambda x: x[0])
+            return scored[0][1], scored[0][2]
+        if len(str(name).split()) >= 2 and lat is not None and lon is not None:
+            res = self.call(action='query', generator='search', gsrnamespace='6', gsrlimit='30', gsrsearch=f'intitle:"{name}"',
+                            prop='imageinfo|coordinates', iiprop='url|extmetadata|timestamp|mime', iiurlwidth=THUMB_W)
+            words = re.compile(r'(?<![a-z0-9])' + r'[^a-z0-9]+'.join(re.escape(w) for w in re.findall(r'[a-z0-9]+', name.lower()))
+                               + r'(?![a-z0-9])')
+            pages = [pg for pg in (res.get('query') or {}).get('pages', [])
+                     if words.search(str(pg.get('title', '')).lower()) and 'coordinates' in pg
+                     and self.near([pg], lat, lon, LOOSE_NEAR_KM)]   # (no extra look-up for files without a place)
+            best = self._pick(pages)
+            if best:
+                return best, 'same name, photographed nearby'
+        return [], ''
+
+    def near(self, pages, lat, lon, km) -> bool:
+        need = [pg for pg in pages if 'coordinates' not in pg]
+        found = [pg for pg in pages if 'coordinates' in pg]
+        if need:
+            info = self.call(action='query', pageids='|'.join(str(pg.get('pageid')) for pg in need[:50] if pg.get('pageid')),
+                             prop='coordinates') if any(pg.get('pageid') for pg in need) else {}
+            found += (info.get('query') or {}).get('pages', [])
+        for pg in found:
+            for c in pg.get('coordinates') or []:
+                a, b = num(c.get('lat')), num(c.get('lon'))
+                if a is not None and b is not None and km_between(lat, lon, a, b) <= km:
+                    return True
+        return False
+
+    def wikidata_facts(self, folders):
+        """Length (metres), MMSI and IMO that Wikidata records for each Commons folder's ship (4.144.0)."""
+        info = self.call(action='query', titles='|'.join('Category:' + t for t in folders), prop='pageprops', ppprop='wikibase_item')
+        q = {pg.get('pageprops', {}).get('wikibase_item'): pg.get('title', '')[9:] for pg in (info.get('query') or {}).get('pages', [])
+             if pg.get('pageprops', {}).get('wikibase_item')}
+        q = {k: v for k, v in q.items() if re.fullmatch(r'Q\d{1,12}', k or '')}
+        if not q:
+            return {}
+        sparql = ('SELECT ?s ?amt ?unit ?mmsi ?imo WHERE { VALUES ?s { ' + ' '.join('wd:' + k for k in q) + ' } '
+                  'OPTIONAL { ?s p:P2043/psv:P2043 [ wikibase:quantityAmount ?amt; wikibase:quantityUnit ?unit ] } '
+                  'OPTIONAL { ?s wdt:P587 ?mmsi } OPTIONAL { ?s wdt:P458 ?imo } }')
+        rows = json.loads(self.fetch(WIKIDATA + '?' + urlencode({'format': 'json', 'query': sparql}), 500_000)) \
+            .get('results', {}).get('bindings', [])
+        out = {}
+        for r in rows:
+            t = q.get(r.get('s', {}).get('value', '').rsplit('/', 1)[-1])
+            if not t:
+                continue
+            f = out.setdefault(t, {'mmsi': set(), 'imo': set()})
+            amt = num(r.get('amt', {}).get('value'))
+            unit = r.get('unit', {}).get('value', '')
+            if amt and not f.get('length'):
+                f['length'] = amt * 0.3048 if unit.endswith('/Q3710') else amt if unit.endswith('/Q11573') else None
+            for k in ('mmsi', 'imo'):
+                v = re.sub(r'\D', '', r.get(k, {}).get('value', ''))
+                if v:
+                    f[k].add(v)
+        return out
 
     def from_wikidata(self, mmsi, imo, name):
         """4.143.0 (Rob 11 Dec 2026 22:46, "Wikidata exact match"): Wikidata records many ships' IMO and MMSI numbers with their
