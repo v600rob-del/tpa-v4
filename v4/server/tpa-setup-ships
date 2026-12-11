@@ -1,0 +1,66 @@
+#!/bin/bash
+# sudo bash tpa-setup-ships   (ships layer, Rob 11 Dec 2026)
+# Types (hidden) ONLY the Open Waters AIS personal token into /etc/tpa/sea.env, then checks it works with one small
+# question to Open Waters (the ships around Hull). Nothing else is touched: no other key, password, setting or layer.
+# The token is never shown, logged or sent anywhere except to Open Waters.
+# Run it again any time: press Enter to keep what is already saved.
+set -euo pipefail
+umask 077
+[[ $EUID -eq 0 ]] || { echo "Please run it with sudo in front." >&2; exit 2; }
+DIR=/etc/tpa
+FILE=sea.env
+NAME=TPA_SEA_KEY
+install -d -m 0700 "$DIR"
+[[ -f "$DIR/$FILE" ]] || { : > "$DIR/$FILE"; chmod 600 "$DIR/$FILE"; }
+
+have() { grep -q "^$NAME=" "$DIR/$FILE"; }
+ask_secret() {
+    local value=""
+    IFS= read -rs -p "$1: " value || true
+    echo >&2
+    printf '%s' "$value"
+}
+
+echo "================================================================"
+echo "  Ships - Open Waters AIS personal token"
+echo "================================================================"
+if have; then echo "  The token is already saved. Press Enter to keep it, or paste a new one."
+else echo "  Paste your Open Waters token, then press Enter."; fi
+echo "  (It is hidden: you will see nothing at all while you paste. That is normal.)"
+value="$(ask_secret "  Open Waters token")"
+value="${value#"${value%%[![:space:]]*}"}"; value="${value%"${value##*[![:space:]]}"}"
+if [[ -n "$value" ]]; then
+    [[ "$value" =~ ^[A-Za-z0-9._~+/=:-]+$ ]] || { echo "  That doesn't look like a token (odd characters) - not saved." >&2; exit 1; }
+    tmp="$(mktemp "$DIR/.tmp.XXXXXX")"
+    { grep -v "^$NAME=" "$DIR/$FILE" || true; printf '%s="%s"\n' "$NAME" "$value"; } > "$tmp"
+    chmod 600 "$tmp"; mv "$tmp" "$DIR/$FILE"
+    echo "  Saved."
+elif have; then echo "  Kept the saved one."
+else echo "  Nothing saved."; exit 0
+fi
+if systemctl list-unit-files tpa-sea.service >/dev/null 2>&1 && systemctl cat tpa-sea >/dev/null 2>&1; then
+    echo "Restarting ships only..."; systemctl restart tpa-sea || true
+fi
+echo
+echo "================ COPY FROM HERE ================"
+python3 - "$DIR/$FILE" <<'PY'
+import json, sys
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+key = ''
+for line in open(sys.argv[1]):
+    if line.startswith('TPA_SEA_KEY='):
+        key = line.split('=', 1)[1].strip().strip('"')
+req = Request('https://ais.openwaters.io/v1/vessels?bbox=53.4,-0.8,53.9,0.4',
+              headers={'Authorization': 'Bearer ' + key, 'Accept': 'application/json',
+                       'User-Agent': 'TPA-live-map/setup-ships (https://tpalive.co.uk; tpaprojectuk@gmail.com)'})
+try:
+    with urlopen(req, timeout=30) as r:
+        n = len(json.loads(r.read()).get('features') or [])
+    print(f'Open Waters accepted it: {n} ships around Hull and the Humber.')
+except HTTPError as e:
+    print(f'Open Waters did not accept it: HTTP {e.code} (check the token was copied whole).')
+except (URLError, OSError, ValueError) as e:
+    print(f'Could not reach Open Waters: {type(e).__name__}')
+PY
+echo "================ COPY TO HERE =================="
