@@ -90,6 +90,8 @@ UNITS = {}              # 1.9.0: unit number -> 'UID|YYYY-MM-DD' of the train it
 BRIEF = {}              # 1.9.0: 'UID|day' -> (stored text, brief) so the map's 10-second rounds don't re-read every train
 HISTORY_DIR = None      # 1.9.0: set by loop(): <data>/train-units-history, one small file per day, kept HISTORY_DAYS
 HISTORY_AT = [0.0]
+WORKED_SECONDS = 120     # 1.11.3: a link this old when it closed had been working
+WORKED_RETRY = 5
 HISTORY_DAYS = 21       # (for the short-formed warning and rail Spotlight: what is usual needs a week or two of days)
 
 
@@ -1104,6 +1106,7 @@ def loop(data_dir: Path, today) -> None:
     tidy(today())
     wait = 30
     while True:
+        began = time.time()
         try:
             session(path, today)
             wait = 30
@@ -1115,7 +1118,10 @@ def loop(data_dir: Path, today) -> None:
         except Exception as exc:           # never take the train layer down
             with LOCK:
                 STATUS['lastError'] = (type(exc).__name__ + ': ' + str(exc))[:80]
-            wait = min(300, wait * 2)
+            # 1.11.3 (Rob 11 Dec 2026 16:50, "Yes, fix it"): the Marketplace closes our link about every 10 minutes (log: a
+            # reconnection every 15 minutes = 10 working + the full 5-minute wait). A link that had been working is
+            # reconnected after 5 s; only links that fail quickly back off (30 s doubling to 5 minutes), as before.
+            wait = WORKED_RETRY if time.time() - began >= WORKED_SECONDS else max(30, min(300, wait * 2))
         try:
             save(path, force=True)
         except OSError:

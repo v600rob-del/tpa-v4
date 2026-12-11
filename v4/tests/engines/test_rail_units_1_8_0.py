@@ -385,6 +385,34 @@ class Units(unittest.TestCase):
         self.assertEqual(c.STATUS['unreadableWhy'], {'empty': 1, 'not-xml': 1, 'defines-entities': 1, 'short-train-id': 1})
         self.assertEqual(c.STATUS['otherMessages'], 1)
 
+    def test_reconnects_quickly_after_a_working_link_is_closed(self):
+        # 1.11.3 (Rob 11 Dec 2026 16:50): the Marketplace closes the link about every 10 minutes; the log showed a
+        # reconnection every 15 minutes (10 working + the full 5-minute wait)
+        c = self.consist()
+        clock = [1000.0]
+        runs = [600, 600, 1, 1, 1, 1, 1, 1, 600]          # how long each link stays up before it is closed
+        waits = []
+
+        def session(path, today):
+            clock[0] += runs[len(waits)]
+            raise c.KafkaError('closed')
+
+        def sleep(n):
+            waits.append(n)
+            clock[0] += n
+            if len(waits) == len(runs):
+                raise StopIteration
+
+        real = (c.session, c.time.time, c.time.sleep, c.restore, c.save)
+        c.session, c.time.time, c.time.sleep = session, lambda: clock[0], sleep
+        c.restore, c.save = (lambda p: 0), (lambda *a, **k: None)
+        try:
+            with self.assertRaises(StopIteration):
+                c.loop(Path(self.tmp.name), lambda: self.day)
+        finally:
+            c.session, c.time.time, c.time.sleep, c.restore, c.save = real
+        self.assertEqual(waits, [5, 5, 30, 60, 120, 240, 300, 300, 5])   # working links: 5 s; quick failures back off as before
+
     def test_no_raw_messages_or_fault_notes_kept(self):
         # 1.11.2 (Rob 11 Dec 2026, Rail Data Marketplace notice of possible PII in this feed): reasons still counted,
         # but no raw message is written; old examples are deleted; stored fault notes are blanked, counts kept
