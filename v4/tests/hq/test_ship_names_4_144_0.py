@@ -77,6 +77,8 @@ class Commons:
             out = {'query': {'pages': pages}}
         elif q.get('prop') == 'coordinates':
             out = {'query': {'pages': [page(self.pid[int(i)][0], int(i), self.pid[int(i)][1]) for i in q['pageids'].split('|')]}}
+        elif q.get('titles') and 'imageinfo' in q.get('prop', ''):
+            out = {'query': {'pages': [page(q['titles'], 999)]}}
         elif q.get('list') == 'categorymembers':
             out = {'query': {'categorymembers': []}}
         return json.dumps(out).encode()
@@ -179,6 +181,14 @@ class Historic(unittest.TestCase):
             self.assertNotIn('probably', rec)
             self.assertIsNotNone(f.image('H757178.jpg'))
             self.assertIsNone(f.image('H75717x.jpg'))
+
+    def test_main_picture_first(self):
+        # 4.145.1: the folder's newest file was a wide Tower Bridge view (sky when cropped) - the main picture wins
+        c = Commons({'HMS Belfast (ship, 1938)': {'files': [('File:Tower Bridge and the River Thames with HMS Belfast.jpg', None)], 'q': None}},
+                    wd={'Q757178': {'cat': 'HMS Belfast (ship, 1938)', 'img': 'http://commons.wikimedia.org/wiki/Special:FilePath/HMS%20Belfast%20main.jpg'}})
+        with tempfile.TemporaryDirectory() as d:
+            f = photos.ShipFinder(d, fetch=c, start=False, folder_for=lambda m: {'mmsi': m, 'category': '', 'wikidata': 'Q757178', 'name': 'HMS Belfast'})
+            self.assertEqual(f.find('H757178')['title'], 'File:HMS Belfast main.jpg')
 
     def test_hand_added_folder(self):
         c = Commons({'Tattershall Castle (ship, 1934)': {'files': [('File:Tattershall Castle.jpg', None)], 'q': None}})

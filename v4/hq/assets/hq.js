@@ -1032,7 +1032,7 @@ function selectEntity(e){
   // 4.4.0 (owner 1 Nov 13:42): more about this vehicle from its own engine (start, end, next stop for a bus)
   const more=document.createElement('div');more.className='vehicle-details';
   // 4.10.0 (owner 1 Nov 17:49): "Follow me!" - also here, for phones and tablets (no right-click)
-  const fb=e.component==='road'||e.component==='stations'||e.component==='stops'||e.component==='busstations'||e.component==='cameras'?null:document.createElement('button');   // 4.39.0: roadworks and incidents stay put (4.52.0: and stations, 4.53.0: and bus stops)
+  const fb=e.component==='road'||e.component==='stations'||e.component==='stops'||e.component==='busstations'||e.component==='cameras'||(e.component==='sea'&&e.variant==='historic')?null:document.createElement('button');   // 4.145.1: historic ships stay put too   // 4.39.0: roadworks and incidents stay put (4.52.0: and stations, 4.53.0: and bus stops)
   if(fb){fb.type='button';fb.className='follow-button';fb.onclick=()=>{if(isFollowing(e))stopFollow();else startFollow(e);};}
   const rb=REPORT_ON?el('button','report-button','Report this'):null;
   if(rb){rb.type='button';rb.onclick=()=>copyReport(e);}
@@ -1341,6 +1341,7 @@ function infoText(e,est){
   // 4.40.0 (owner 11 Nov 13:43): roadworks and incidents do not move - "Reported position" read oddly
   if(e.component==='road')return 'Checked at '+seen.slice(0,5)+' · live from TomTom';
   if(e.component==='stations')return 'Railway station'+(e.badge?' · code '+e.badge:'');   // 4.52.0
+  if(e.component==='sea'&&e.variant==='historic')return 'Historic ship · stays in one place';   // 4.145.1
   if(e.component==='cameras')return 'Traffic camera'+(e.variant==='jamcam-off'?' · not available just now':' · a new picture every few minutes');   // 4.130.0
   if(e.component==='stops')return 'Bus stop'+(e.badge?' '+e.badge:'')+' · live times where buses are seen';   // 4.53.0
   if(e.component==='busstations')return ({coach:'Coach station',interchange:'Interchange'}[e.variant]||'Bus station')+' · live times where buses are seen';   // 4.54.0

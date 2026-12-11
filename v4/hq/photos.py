@@ -727,7 +727,7 @@ SHIP_TYPICAL = {
     'small-other': ("File:Workboat 'Mowgli' moored at Padstow - geograph.org.uk - 1294275.jpg", 'a typical small boat'),
     'historic': ('File:Cutty Sark (16719233476).jpg', 'a typical historic ship'),     # 4.145.0: only until its own loads
 }
-SHIP_RULES = 3     # 4.143.0: "no photo" answers made before the Wikidata step are looked up again; 4.144.0: and before
+SHIP_RULES = 4     # 4.145.1: historic ships' photos picked again (main picture first); 4.143.0: "no photo" answers made before the Wikidata step are looked up again; 4.144.0: and before
                    # the name match
 NAME_NEAR_KM = 30  # 4.144.0: a same-name photo taken this close to where the boat is now: probably this boat
 LOOSE_NEAR_KM = 15 # 4.144.0: a loose file (in no folder of its own) must be this close
@@ -785,6 +785,8 @@ class ShipFinder(Finder):
         """The ship's own photo; when it has none (or no number), the typical photo of its type (4.141.2)."""
         n = self.key(mmsi)
         rec = self.record(n) if n else None
+        if rec and n.startswith('H') and rec.get('shiprules', 1) < SHIP_RULES:
+            rec = None                                # 4.145.1: picked under the older rule - look again
         if rec and rec.get('state') == 'found':
             if not self.fresh(rec):
                 self.enqueue(n)                          # an old photo is still shown while it is looked up again
@@ -886,28 +888,34 @@ class ShipFinder(Finder):
         return rec
 
     def find_historic(self, n, got):
-        """4.145.0 (Rob 11 Dec 2026 23:27): a historic ship's photo - its Commons folder, else its Wikidata item's folder (P373)
-        or picture (P18). The item is the ship itself (checked by hand), so no name or size check is needed."""
+        """4.145.0 (Rob 11 Dec 2026 23:27): a historic ship's photo. 4.145.1 (first look 23:44: HMS Belfast's folder gave a wide
+        Tower Bridge view, cropped to sky): its Wikidata main picture (P18, the one chosen for the ship) first; then files in its
+        Commons folder whose names include the ship's name; then any file there. The item is the ship itself (checked by hand),
+        so no name or size check is needed."""
         cat = re.sub(r'^Category:', '', str(got.get('category') or '').strip(), flags=re.I)[:200]
-        pages = self.files_in(cat) if cat and not any(ord(c) < 32 for c in cat) else []
-        best = self._pick(pages)
         q = str(got.get('wikidata') or '')
-        if not best and re.fullmatch(r'Q\d{1,12}', q):
+        best, cats = [], [cat] if cat else []
+        if re.fullmatch(r'Q\d{1,12}', q):
             rows = json.loads(self.fetch(WIKIDATA + '?' + urlencode({'format': 'json', 'query':
                    f'SELECT ?cat ?img WHERE {{ OPTIONAL {{ wd:{q} wdt:P373 ?cat }} OPTIONAL {{ wd:{q} wdt:P18 ?img }} }}'}), 200_000)) \
                 .get('results', {}).get('bindings', [])
             for r in rows:
-                c = r.get('cat', {}).get('value', '')
-                if c and not any(ord(x) < 32 for x in c):
-                    best = self._pick(self.files_in(c[:200]))
                 if not best and r.get('img'):
                     m = SHIP_FILE.search(unquote(r['img']['value']))
                     if m:
                         info = self.call(action='query', titles='File:' + m.group(1).replace('_', ' '), prop='imageinfo',
                                          iiprop='url|extmetadata|timestamp|mime', iiurlwidth=THUMB_W)
                         best = self._pick((info.get('query') or {}).get('pages', []), close_ups=False)
-                if best:
-                    break
+                c = r.get('cat', {}).get('value', '')
+                if c and c not in cats:
+                    cats.append(c)
+        words = [w for w in re.findall(r'[a-z0-9]+', str(got.get('name') or '').lower()) if w not in ('hms', 'ss', 'ps', 'ts', 'rrs', 'hmy', 'rnlb')]
+        for c in cats[:2]:
+            if best or not c or any(ord(x) < 32 for x in c):
+                continue
+            pages = self.files_in(c[:200])
+            named = [pg for pg in pages if words and all(w in str(pg.get('title', '')).lower() for w in words)]
+            best = self._pick(named) or self._pick(pages)
         rec = self._keep(n, best)
         rec['name'] = str(got.get('name') or '')[:40]
         rec['shiprules'] = SHIP_RULES
