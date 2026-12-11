@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""tpa-ships-in-area (11 Dec 2026, Rob 23:04 "London tourists would want to see what they were getting on"): LOOK-ONLY.
+
+Lists every vessel Open Waters AIS knows in a box (moored ones too: it keeps them up to 7 days), so their MMSI numbers can
+be matched by hand to their Commons photo folders. Default box: the tidal Thames, Hampton Court to Gravesend.
+Run: sudo python3 tpa-ships-in-area [minLat minLon maxLat maxLon]   (token read from /etc/tpa/sea.env, never printed)
+Changes nothing; writes nothing. One request.
+"""
+import json
+import re
+import sys
+from urllib.request import Request, urlopen
+
+UA = 'TPA-live-map/ships-in-area (https://tpalive.co.uk; tpaprojectuk@gmail.com)'
+
+
+def key():
+    try:
+        for line in open('/etc/tpa/sea.env', encoding='utf-8'):
+            m = re.match(r'\s*TPA_SEA_KEY\s*=\s*"?([^"\s]+)', line)
+            if m:
+                return m.group(1)
+    except OSError:
+        pass
+    return ''
+
+
+box = [float(x) for x in sys.argv[1:5]] if len(sys.argv) >= 5 else [51.38, -0.45, 51.52, 0.40]
+url = 'https://ais.openwaters.io/v1/vessels?bbox=' + ','.join(f'{x:.4f}' for x in box)
+k = key()
+req = Request(url, headers={'User-Agent': UA, 'Accept': 'application/json', **({'Authorization': 'Bearer ' + k} if k else {})})
+with urlopen(req, timeout=40) as r:
+    d = json.loads(r.read().decode('utf-8', 'replace'))
+feats = d.get('features', []) if isinstance(d, dict) else []
+rows = []
+for f in feats:
+    p = f.get('properties') or {}
+    if str(p.get('kind') or 'vessel') != 'vessel':
+        continue
+    L = p.get('length') or ((p.get('to_bow') or 0) + (p.get('to_stern') or 0)) or ''
+    rows.append((str(p.get('name') or '?').strip(), str(p.get('mmsi') or f.get('id')), str(p.get('type') or ''), str(L),
+                 str(p.get('seen') or '')[:16], str(p.get('near') or '')[:28], 'aisstream' if 'aisstream' in str(p.get('source')) else ''))
+rows.sort()
+print(f'{len(rows)} vessels in box {box}' + ('  (TRUNCATED at 500)' if d.get('truncated') else ''))
+print('NAME | MMSI | AIS type | length m | last seen | near | note')
+for r in rows:
+    print(' | '.join(r))
