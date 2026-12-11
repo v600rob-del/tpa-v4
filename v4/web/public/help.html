@@ -1,87 +1,254 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How to use TPA · live UK trains, buses and planes map</title>
-<meta name="description" content="How to use TPA, the free live map of the UK's trains, buses and planes: town bubbles, tapping a vehicle, Follow me, live departure boards, layers and search.">
+<title>How to use TPA: the live map of UK trains, buses and planes</title>
+<meta name="description" content="How to use TPA, the free live map of the UK's trains, buses and planes: town bubbles, train carriages, interesting planes and their trails, traffic cameras, live departure boards, search, and installing TPA as an app.">
 <link rel="canonical" href="https://tpalive.co.uk/help">
-<meta name="theme-color" content="#05080e">
+<meta property="og:title" content="How to use TPA: the live map of UK trains, buses and planes">
+<meta property="og:description" content="A short guide to TPA, the free live map of the UK's trains, buses and planes.">
+<meta property="og:url" content="https://tpalive.co.uk/help">
+<meta property="og:image" content="https://tpalive.co.uk/share.jpg">
+<meta property="og:type" content="article">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/app/favicon-32.png">
+<!-- Help guide, rewritten 11 Dec 2026 (Rob: "Help guide"; ticked train carriages, planes extras, traffic cameras,
+     install as an app, moving the box, why some lack details; the cream look; a few small pictures from the live map).
+     Words for buttons and menus are copied from the live site, so they match what visitors see. -->
 <style>
-:root{color-scheme:dark}
-body{margin:0;background:#05080e;color:#edf3f9;font:16px/1.6 system-ui,-apple-system,'Segoe UI',Arial,sans-serif}
-main{max-width:720px;margin:0 auto;padding:32px 20px 56px}
-h1{font-size:1.7rem;margin:0 0 4px}
-h2{font-size:1.1rem;margin:28px 0 6px;color:#ffb21e}
-p,li{color:#d5dfea}
-a{color:#2fc7b5}
-.small{color:#8597ad;font-size:.9rem}
-.back{display:inline-block;margin-bottom:22px}
-dt{font-weight:600;margin-top:16px;color:#edf3f9}dd{margin:4px 0 0;color:#d5dfea}
-.note{border-left:3px solid #2fc7b5;padding:8px 14px;background:#0a111c;border-radius:6px}
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#eff4fc;color:#1f2a35;font:16px/1.6 Arial,Helvetica,sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 20px 56px}
+h1{font-size:1.75rem;line-height:1.25;margin:0 0 6px}
+h2{font-size:1.2rem;margin:34px 0 8px;color:#7a4b00;border-top:1px solid #d6dfea;padding-top:22px}
+h3{font-size:1rem;margin:18px 0 4px}
+p,li,dd{color:#2c3946}
+ul{padding-left:22px}
+li{margin:4px 0}
+a{color:#00756b}
+a:focus-visible{outline:3px solid #00756b;outline-offset:2px}
+b,strong{color:#1f2a35}
+.back{display:inline-block;margin-bottom:20px;font-weight:bold}
+.lead{font-size:1.05rem}
+.small{color:#627b8f;font-size:.9rem}
+.btn{display:inline-block;padding:0 6px;border:1px solid #c7d2df;border-radius:6px;background:#fff;font-weight:bold;color:#1f2a35;white-space:nowrap}
+.note{border-left:4px solid #00a191;padding:10px 14px;background:#fff;border-radius:6px;margin:14px 0}
+.contents{background:#fff;border:1px solid #d6dfea;border-radius:10px;padding:12px 18px;margin:18px 0}
+.contents ul{columns:2;column-gap:28px;margin:6px 0;padding-left:18px}
+.contents li{break-inside:avoid}
+figure{margin:16px 0;text-align:center}
+figure img{max-width:100%;height:auto;border:1px solid #c7d2df;border-radius:10px;background:#fff;box-shadow:0 3px 12px #1f2a3514}
+figcaption{color:#627b8f;font-size:.88rem;margin-top:6px}
+.side{display:flex;gap:22px;align-items:flex-start}
+.side>div{flex:1;min-width:0}
+.side figure{flex:0 0 260px;margin-top:4px}
+.dot{display:inline-block;width:.8em;height:.8em;border-radius:50%;vertical-align:-1px;border:2px solid currentColor;margin-right:4px}
+dt{font-weight:bold;margin-top:16px;color:#1f2a35}
+dd{margin:4px 0 0}
+footer{margin-top:40px;border-top:1px solid #d6dfea;padding-top:16px}
+@media(max-width:640px){
+  body{font-size:15px}
+  .contents ul{columns:1}
+  .side{display:block}
+  .side figure{max-width:300px;margin:12px auto}
+}
 </style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"Is TPA live?","acceptedAnswer":{"@type":"Answer","text":"As near as we can make it. Every vehicle comes from official live reports. Buses and trains don't report every second, so between reports TPA carries each one along its real route or track. The vehicle's box says when it last reported."}},
+{"@type":"Question","name":"Why does a train have no carriage strip?","acceptedAnswer":{"@type":"Answer","text":"Its train company hasn't sent its carriage plan. Some companies, such as London Overground, don't send one at all, freight trains never have one, and plans are sometimes withdrawn when the railway is disrupted."}},
+{"@type":"Question","name":"Is TPA free?","acceptedAnswer":{"@type":"Answer","text":"Yes, always. No adverts, no accounts and nothing to install, though you can add it to your home screen if you like."}},
+{"@type":"Question","name":"Where does TPA's information come from?","acceptedAnswer":{"@type":"Answer","text":"Buses from the Department for Transport's Bus Open Data Service, trains and carriages from Network Rail and the Rail Data Marketplace, planes from their own radio broadcasts collected by volunteer receivers, traffic from TomTom, London's traffic cameras from TfL, and the map from OpenStreetMap."}}
+]}
+</script>
 </head>
 <body>
 <main>
 <a class="back" href="/">&larr; Back to the map</a>
 <h1>How to use TPA</h1>
-<p class="small">TPA · Trains, Planes and Automobiles · the UK's trains, buses and planes moving on one free map</p>
-<p>TPA shows the UK's trains, buses and planes moving on one map, free, with no adverts and no sign-up. Here's how to get the most from it.</p>
-<p class="note">TPA works best on a computer, where there's room to see everything. Phones and tablets work well too, with a little less detail on screen, and we're making them even better.</p>
+<p class="lead">TPA (Trains, Planes and Automobiles) shows the UK's trains, buses and planes moving on one map. It's free, with no adverts and no sign-up. Here's how to get the most from it.</p>
+<p class="small">TPA works best on a computer, where there's room to see everything. Phones and tablets work too, with a little less on screen, and we're still making them better.</p>
 
-<h2>What you're looking at</h2>
+<nav class="contents" aria-label="On this page">
+<strong>On this page</strong>
 <ul>
-<li><strong>Buses</strong> are green square icons with their route number underneath.</li>
-<li><strong>Trains</strong> are purple round icons with their train number underneath, facing the way they're going.</li>
-<li><strong>Planes</strong> are drawn from above and turn to face their direction.</li>
-<li><strong>Traffic</strong> shows as coloured roads (green flowing, amber slow, red queuing), with signs for roadworks and incidents happening now.</li>
+<li><a href="#looking-at">What you're looking at</a></li>
+<li><a href="#zooming">Zooming in and out</a></li>
+<li><a href="#tapping">Tapping a vehicle</a></li>
+<li><a href="#box">Moving the box out of the way</a></li>
+<li><a href="#follow">Follow me!</a></li>
+<li><a href="#carriages">Train carriages</a></li>
+<li><a href="#planes">Planes</a></li>
+<li><a href="#cameras">Traffic cameras</a></li>
+<li><a href="#boards">Departure boards</a></li>
+<li><a href="#layers">Choosing what you see</a></li>
+<li><a href="#search">Search</a></li>
+<li><a href="#app">Install TPA as an app</a></li>
+<li><a href="#questions">Questions people ask</a></li>
 </ul>
-<p>Everything moves on its own. Positions come from official live data, and between reports TPA carries each vehicle along its real route so it moves smoothly.</p>
+</nav>
 
-<h2>Zooming in and out</h2>
+<h2 id="looking-at">What you're looking at</h2>
 <ul>
-<li><strong>Zoomed out</strong>, buses and trains are grouped into one bubble per town, such as "Leeds · 312 buses · 48 trains". Planes always show on their own.</li>
-<li><strong>Tap a bubble</strong>, or zoom in, and it splits into the individual buses and trains.</li>
-<li>Railway stations and bus stations appear once you're zoomed in to town level.</li>
+<li><b>Trains</b> are purple round icons with their train number underneath. Under that, a small strip shows how many carriages the train has.</li>
+<li><b>Buses</b> are green square icons with their route number underneath.</li>
+<li><b>Planes</b> are drawn from above and turn to face the way they're flying. Interesting ones, such as air ambulances and military jets, have a coloured ring round them.</li>
+<li><b>Traffic</b> shows as coloured roads: green flowing, amber slow, red queuing. Signs mark roadworks and incidents happening now.</li>
+<li><b>Railway stations, bus stations and traffic cameras</b> have their own larger signs, which appear as you zoom in.</li>
 </ul>
+<p>Everything moves on its own. Positions come from official live reports, and between reports TPA carries each vehicle along its real route, so it moves smoothly instead of jumping.</p>
 
-<h2>Tapping a vehicle</h2>
-<p>Tap any bus, train or plane to open its box:</p>
+<h2 id="zooming">Zooming in and out</h2>
+<div class="side">
+<div>
 <ul>
-<li><strong>Buses:</strong> route, where it's going, next stop with its expected time, the stops it's calling at, the type of bus with a picture, its number plate and fleet number (where the company shares them).</li>
-<li><strong>Trains:</strong> where it's from and going to, whether it's on time, its calling points and the type of train.</li>
-<li><strong>Planes:</strong> the airline, flight number, aircraft type, height and speed, with more under "More details".</li>
+<li><b>Zoomed out</b>, trains and buses are grouped into one bubble per town, such as "London, 868 trains". Planes always show on their own.</li>
+<li><b>Tap a bubble</b>, or zoom in, and it splits into the individual trains and buses.</li>
+<li><b>Stations, bus stations and stops</b> appear once you're zoomed in to town level.</li>
+<li><b>Lost?</b> Press <span class="btn">Home: UK</span> at the top of the map to see the whole country again.</li>
+<li><b>Satellite</b> switches the street map to aerial photos. Press <span class="btn">Map</span> to go back.</li>
+</ul>
+</div>
+<figure><a href="/assets/help/town-bubbles.webp" title="Open the full-size picture"><img src="/assets/help/town-bubbles.webp" width="416" height="325" loading="lazy" alt="Map of England and Wales zoomed out, with a bubble for each town giving its number of trains, and planes drawn on their own"></a><figcaption>Zoomed out: a bubble for each town, planes on their own.</figcaption></figure>
+</div>
+
+<h2 id="tapping">Tapping a vehicle</h2>
+<div class="side">
+<div>
+<p>Tap any train, bus or plane to open its box.</p>
+<ul>
+<li><b>Trains:</b> where it's from and going to, whether it's on time, its next stop, the stations it calls at, the type of train with a picture, and how many carriages and seats it has.</li>
+<li><b>Buses:</b> the route, where it's going, its next stop with the expected time, the stops it calls at, and the type of bus with a picture, its number plate and fleet number where the company shares them.</li>
+<li><b>Planes:</b> the airline, flight, aircraft type, height and speed.</li>
+</ul>
+<p>There's more under <span class="btn">More details ▾</span> for anyone who wants it, such as a train's unit numbers or a plane's registration. Press <span class="btn">Fewer details ▴</span> to tuck it away again. TPA remembers which you prefer.</p>
+<p>Press <span class="btn">×</span> at the top of the box, or tap an empty bit of the map, to close it.</p>
+</div>
+<figure><a href="/assets/help/train-box.webp" title="Open the full-size picture"><img src="/assets/help/train-box.webp" width="322" height="714" loading="lazy" alt="The box for train 1C32 from London Victoria to Portsmouth Harbour: a picture of the train, its calling points, 8 carriages, 293 seats, top speed 100 mph, and that 4 carriages come off at Horsham"></a><figcaption>A train's box.</figcaption></figure>
+</div>
+
+<h2 id="box">Moving the box out of the way</h2>
+<ul>
+<li><b>On a computer</b>, drag the box by its title to wherever suits you. It stays there for the next vehicle you open. Double-click the title to put it back.</li>
+<li><b>On a phone</b>, the box is a panel along the bottom of the screen, and the map keeps the vehicle in view above it.</li>
+<li><b>Bus photos:</b> where we have a real photo of the bus itself, click it to see it bigger, with the photographer's credit. Click it again, or press Escape, to put it back. Some boxes also offer <span class="btn">Look for photos of this bus on Flickr ↗</span>.</li>
 </ul>
 
-<h2>Follow me!</h2>
-<p>Press <strong>Follow me!</strong> in a vehicle's box and the map glides along with it. Press <strong>Stop following</strong>, drag the map, or close the box to stop.</p>
+<h2 id="follow">Follow me!</h2>
+<p>Press <span class="btn">Follow me!</span> in a vehicle's box and the map glides along with it. Press <span class="btn">■ Stop following</span>, drag the map, or close the box to stop.</p>
 
-<h2>Departure boards</h2>
-<p>Tap a railway station or bus station to see its live departures and arrivals, including platforms or stands and any delays. You can also find a station by name with the search box.</p>
-<p>Bus stop boards are there too: switch on <strong>Bus stops</strong> in Tracking layers, zoom right in, and tap a stop.</p>
+<h2 id="carriages">Train carriages</h2>
+<div class="side">
+<div>
+<p>Most passenger trains show a <b>strip of blocks under their number, one block for each carriage</b>. A short two-carriage train has two blocks, and a long twelve-carriage train stands out at a glance.</p>
+<p>In the train's box you'll find:</p>
+<ul>
+<li><b>Carriages, Seats</b> and <b>Top speed</b>.</li>
+<li><b>Splits</b> and <b>Joins</b>: where part of the train comes off or joins on, such as "At Horsham (13:57): 4 carriages come off".</li>
+<li>Under <span class="btn">More details ▾</span>: the unit numbers, each carriage in order, and other details the train company shares.</li>
+</ul>
+<p><b>Spotted a unit number on the side of a train?</b> Type it into <b>Find a place</b>, for example 444033, to find the train it's working.</p>
+<p class="small">Carriage details are the train company's plan for the day, and can change at short notice.</p>
+</div>
+<figure><a href="/assets/help/carriage-strips.webp" title="Open the full-size picture"><img src="/assets/help/carriage-strips.webp" width="362" height="282" loading="lazy" alt="Trains near Vauxhall in London, each with a strip of small blocks under its number showing how many carriages it has"></a><figcaption>One block for each carriage.</figcaption></figure>
+</div>
 
-<h2>Tracking layers</h2>
-<p>Open <strong>Tracking layers</strong> in the side menu to choose what you see. Planes, trains, railway stations, buses, bus stations and traffic start switched on. <strong>Bus stops</strong> start switched off to keep the map clear: tick them on if you want them, and your browser remembers your choice. Ships are coming soon.</p>
+<h2 id="planes">Planes</h2>
+<h3>Picking out the interesting ones</h3>
+<p>TPA picks out planes worth a second look and puts a coloured ring round them:</p>
+<ul>
+<li><span class="dot" style="color:#d63a3a"></span><b>Emergency:</b> air ambulances, coastguard and police.</li>
+<li><span class="dot" style="color:#6f9a1e"></span><b>Military:</b> fast jets, tankers and transports.</li>
+<li><span class="dot" style="color:#c38a14"></span><b>Historic and display:</b> such as the Spitfire, the Lancaster and the Red Arrows.</li>
+<li><span class="dot" style="color:#8b55d6"></span><b>Rare visitor:</b> unusual planes, such as the Beluga or the giant Antonovs.</li>
+</ul>
+<p>The <b>Up right now</b> list in the menu shows the interesting planes in the air at the moment. Tap a name to go straight to that plane.</p>
+<p>Under <b>Aircraft</b> in the menu, choose what to show: <span class="btn">All</span>, <span class="btn">Non-military</span>, <span class="btn">Military</span>, <span class="btn">Emergency</span> or <span class="btn">Interesting</span>.</p>
 
-<h2>Search</h2>
-<p>Type a place, station, bus station, flight, train or bus into <strong>Find a place</strong>. TPA understands the names people use, so "Hull Paragon" finds Hull station and "Kings Cross" finds King's Cross.</p>
+<h3>Where a plane has been</h3>
+<figure><a href="/assets/help/plane-trail.webp" title="Open the full-size picture"><img src="/assets/help/plane-trail.webp" width="720" height="337" loading="lazy" alt="An air ambulance helicopter near Saltash with a red ring round it and a line behind it showing where it has flown"></a><figcaption>An air ambulance, with its trail behind it.</figcaption></figure>
+<p>When you open a plane's box, a line shows where it has flown over the last half hour. The line is coloured by height, and the key in the bottom corner of the map shows which colour means which height.</p>
 
-<h2>Questions people ask</h2>
+<h3>The planes page</h3>
+<p>For plane spotters, <a href="/planes">tpalive.co.uk/planes</a> shows planes only, with extra detail in each box. If any plane over the UK broadcasts an emergency code (7500, 7600 or 7700), an <b>Emergency squawk</b> box appears, and <span class="btn">Show me</span> takes you to it. Codes are sometimes set by mistake, so it isn't always a real emergency.</p>
+
+<h2 id="cameras">Traffic cameras</h2>
+<p>Switch on <b>Traffic cameras</b> in the menu and zoom in to see the cameras watching the roads, in London for now. Tap one for its latest picture, which the camera updates every few minutes.</p>
+<ul>
+<li><span class="btn">Refresh</span> fetches the newest picture.</li>
+<li><span class="btn">Play clip</span>, where there is one, shows a short video from the camera.</li>
+</ul>
+<p class="small">We're asking camera owners elsewhere in the UK whether we can show theirs too.</p>
+
+<h2 id="boards">Departure boards</h2>
+<p>Tap a railway station or bus station to see its live departures and arrivals, with platforms or stands and any delays. You can also find a station by name with <b>Find a place</b>.</p>
+<p>Bus stops have boards too. Switch on <b>Bus stops</b> in the menu, zoom right in, and tap a stop.</p>
+
+<h2 id="layers">Choosing what you see</h2>
+<div class="side">
+<div>
+<p>The menu on the right lists everything TPA can show under <b>Layers</b>. Use the switch next to each one to show or hide it. Your browser remembers your choices for next time.</p>
+<ul>
+<li>Everything starts switched on except <b>Bus stops</b>, which would crowd the map for most people.</li>
+<li><b>Vessels</b> (ships) are coming soon.</li>
+<li><b>In view now</b> counts what's on your screen.</li>
+<li>The <span class="btn">▶</span> tab at the edge of the menu hides it, to give the map the whole screen. Press it again to bring the menu back.</li>
+</ul>
+<p>The pictures in the menu match the icons on the map, so the menu doubles as the map's key.</p>
+</div>
+<figure><a href="/assets/help/layers.webp" title="Open the full-size picture"><img src="/assets/help/layers.webp" width="331" height="262" loading="lazy" alt="The Layers menu, showing Aircraft with the buttons All, Non-military, Military, Emergency and Interesting, then Vessels marked as coming soon, and Trains switched on"></a><figcaption>The top of the Layers menu.</figcaption></figure>
+</div>
+
+<h2 id="search">Search</h2>
+<p>Type into <b>Find a place</b> at the top of the menu. It finds:</p>
+<ul>
+<li>towns, villages and places;</li>
+<li>railway stations and bus stations, using the names people use, so "Hull Paragon" finds Hull and "Kings Cross" finds London King's Cross;</li>
+<li>flights, trains and buses;</li>
+<li>a train's unit number, such as 444033.</li>
+</ul>
+
+<h2 id="app">Install TPA as an app</h2>
+<p>You can add TPA to your phone's home screen or your computer's desktop, so it opens in its own window like an app. There's nothing to download from an app store, and it's still free.</p>
+<ul>
+<li><b>On an Android phone (Chrome):</b> open tpalive.co.uk, tap the <b>⋮</b> menu, then <b>Add to Home screen</b> or <b>Install app</b>.</li>
+<li><b>On an iPhone or iPad (Safari):</b> open tpalive.co.uk, tap the <b>Share</b> button, then <b>Add to Home Screen</b>.</li>
+<li><b>On a computer (Chrome or Edge):</b> look for the install icon at the right-hand end of the address bar, or find <b>Install</b> in the browser's menu.</li>
+</ul>
+<p class="small">The exact words vary a little between browsers and versions. On Android, pressing and holding the TPA icon also offers a shortcut straight to the planes page.</p>
+
+<h2 id="questions">Questions people ask</h2>
 <dl>
 <dt>Is this live?</dt>
-<dd>As near as we can make it. Every vehicle comes from official live reports. Buses and trains don't report every second, so between reports TPA works out where each one is along its real route. The vehicle's box tells you when it last reported.</dd>
+<dd>As near as we can make it. Every vehicle comes from official live reports. Buses and trains don't report every second, so between reports TPA carries each one along its real route or track, speeding up and slowing down as a real train or bus would. The vehicle's box says when it last reported.</dd>
+
 <dt>Why did a bus or train fade away?</dt>
-<dd>It stopped sending reports for a while, often because it has finished its journey or gone back to the depot. Rather than leave it sitting there, TPA lets it fade away. It comes back as soon as it reports again.</dd>
-<dt>Why can't I see individual buses when zoomed out?</dt>
-<dd>There are over 20,000 buses on the road at busy times. Zoomed out, TPA groups them by town so the map stays clear and quick. Zoom in or tap a town bubble to see them.</dd>
+<dd>It stopped sending reports for a while, usually because it has finished its journey or gone back to the depot. Rather than leave it sitting there, TPA lets it fade away. It comes back as soon as it reports again.</dd>
+
+<dt>Why does a train have no carriage strip?</dt>
+<dd>Its train company hasn't sent its carriage plan. Some companies, such as London Overground, don't send one at all, though TPA fills in the types of train that only come in one length. Freight trains never have one, and plans are sometimes withdrawn when the railway is disrupted.</dd>
+
+<dt>Why does a bus say "Type not known"?</dt>
+<dd>Not every bus company tells us which bus is running which route. Where a company shares its fleet list, or the bus is listed by enthusiasts, the box shows the exact type, number plate and a picture. Otherwise TPA says so rather than guess.</dd>
+
+<dt>Why can't I see individual buses and trains when zoomed out?</dt>
+<dd>There are over 20,000 buses and 2,000 trains on the move at busy times. Zoomed out, TPA groups them by town so the map stays clear and quick. Zoom in, or tap a town bubble, to see each one.</dd>
+
 <dt>Is it free?</dt>
-<dd>Yes, always. No adverts, no accounts, nothing to install. If you enjoy it, you can buy Rob a coffee (or Geoff the cat some treats) from the <strong>Support TPA</strong> button.</dd>
+<dd>Yes, always. No adverts, no accounts. If you enjoy it, you can buy Rob a coffee (or Geoff the cat some treats) with the <span class="btn">Support TPA</span> button.</dd>
+
 <dt>Where does the information come from?</dt>
-<dd>Buses from the Department for Transport's Bus Open Data Service (BODS), trains from Network Rail and National Rail Enquiries, planes from aircraft broadcasts, traffic from TomTom, and the map from OpenStreetMap. Full credits are under <strong>Data sources &amp; credits</strong> in the map's menu.</dd>
+<dd>Buses from the Department for Transport's Bus Open Data Service (BODS), trains from Network Rail and National Rail Enquiries, carriages from the Rail Data Marketplace, planes from their own radio broadcasts collected by volunteer receivers, traffic from TomTom, London's traffic cameras from TfL, and the map from OpenStreetMap. The full list is under <b>Data sources &amp; credits</b> in the map's menu.</dd>
+
 <dt>Got an idea, or something looks wrong?</dt>
-<dd>Use <strong>Got an idea?</strong> in the map's menu, or email <a href="mailto:enquiries@tpalive.co.uk">enquiries@tpalive.co.uk</a>. We read everything.</dd>
+<dd>Press <b>Got an idea? Tell us</b> in the map's menu, or email <a href="mailto:enquiries@tpalive.co.uk">enquiries@tpalive.co.uk</a>. We read everything.</dd>
 </dl>
-<p class="small"><a href="/privacy">Privacy</a></p>
+
+<footer>
+<p><a href="/">&larr; Back to the map</a> &nbsp; <a href="/privacy">Privacy</a></p>
+<p class="small">TPA is for interest only. Positions can be late, missing or wrong, so please check with your operator before you travel. The map in the pictures is &copy; OpenStreetMap contributors and OpenFreeMap. &copy; 2026 Rob Burnett.</p>
+</footer>
 </main>
 </body>
 </html>
