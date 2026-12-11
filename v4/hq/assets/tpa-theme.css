@@ -176,3 +176,12 @@ h1 em{color:var(--amber)}
 @media(prefers-reduced-motion:reduce){.flapboard .fb-lamp{animation:none}.flapboard .fb-flap.turn{animation:none}}
 /* 4.26.0: the parade's bus and train pictures fit their frames (they came out huge and cropped) */
 .parade-pin .pic-icon{display:block;width:30px;height:30px;object-fit:contain}
+
+/* 4.138.0 (Rob 11 Dec 13:21 "can we match the icons on the map to the ones on the right"; chose B, and the menu to follow):
+   buses and trains on the map are their pictures alone, no circle or square behind them (like the stations), a little bigger;
+   the Layers menu shows every picture the same way, with no tile behind it. The yellow ring still shows when one is chosen. */
+.marker-layer .review-pin.bus,.marker-layer .review-pin.rail{background:transparent;border-color:transparent}
+.marker-layer .review-pin.bus:not(.selected-pin):not(:focus-visible),.marker-layer .review-pin.rail:not(.selected-pin):not(:focus-visible){box-shadow:none}
+.marker-layer .review-pin.bus .pic-icon,.marker-layer .review-pin.rail .pic-icon{width:calc(40px*var(--pin-s,1));height:calc(40px*var(--pin-s,1));filter:drop-shadow(0 1px 2px #000b)}
+.layer-toggle .layer-icon.has-pic{background:transparent;border-color:transparent}
+.layer-toggle .layer-icon.has-pic .menu-pic{width:34px;height:34px;filter:drop-shadow(0 1px 2px #0008)}
