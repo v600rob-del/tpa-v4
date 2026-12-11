@@ -113,7 +113,7 @@
     },
     {
       "layer": "Vessels",
-      "text": "Ship positions and details from Open Waters AIS, which passes on ships heard by AISHub contributors and by its own volunteer receivers. Contains information from the Open Waters AIS volunteer database (ODbL 1.0). Data: AISHub contributors (aishub.net). Only ships near the UK coast and in UK ports are shown.",
+      "text": "Ship positions and details from Open Waters AIS, which passes on ships heard by AISHub contributors and by its own volunteer receivers. Contains information from the Open Waters AIS volunteer database (ODbL 1.0). Data: AISHub contributors (aishub.net). Only ships near the UK coast and in UK ports are shown. Historic ships that stay in one place (HMS Belfast, Cutty Sark and others): Wikidata (CC0), checked against the National Historic Ships UK register (nationalhistoricships.org.uk); Tattershall Castle's position from OpenStreetMap.",
       "url": "https://openwaters.io/ais/",
       "status": "Live",
       "short": "Open Waters AIS · AISHub"

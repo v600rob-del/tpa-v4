@@ -84,8 +84,9 @@ const STRIP_ON=UNITS_ON;
 // labelled as the type, never passed off as the ship), a real photo when the ship has its own folder on Wikimedia Commons,
 // and a plain link to Flickr's own search for the ship's name (Rob's ticks: ships and trains).
 const SHIPS_PREVIEW=!KIDS&&new URLSearchParams(location.search).get('ships')==='1';
-// 4.145.0 (Rob 11 Dec 2026 23:27): historic ships on the test address ?historic=1 until Rob says they go live
-const HISTORIC_ON=!KIDS&&new URLSearchParams(location.search).get('historic')==='1';
+// 4.145.0 (Rob 11 Dec 2026 23:27): historic ships on the test address ?historic=1; 4.146.0 (Rob 23:52 "happy"): for
+// everyone (?historic=0 = without them)
+const HISTORIC_ON=!KIDS&&new URLSearchParams(location.search).get('historic')!=='0';
 const SHIP_PHOTOS_ON=!KIDS&&new URLSearchParams(location.search).get('shipphotos')!=='0';
 const SHIP_HULL='M16 2.2C19.4 5.6 21.2 10 21.2 14.6V27.6Q21.2 29.8 19 29.8H13Q10.8 29.8 10.8 27.6V14.6C10.8 10 12.6 5.6 16 2.2Z';
 const SHIP_SMALL='M16 6.4C18.4 9 19.4 12.2 19.4 15.6V25.8Q19.4 27.6 17.6 27.6H14.4Q12.6 27.6 12.6 25.8V15.6C12.6 12.2 13.6 9 16 6.4Z';
