@@ -38,7 +38,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.1.2'   # 0.1.2 (Rob 11 Dec 16:54-17:00): HQ's photo finder also gets the IMO number (Commons files ships under it); 0.1.1 (live look 11 Dec 16:46): the ETA ships send (month-day hours:minutes) said properly; a past ETA not shown
+ENGINE_VERSION = '0.1.3'   # 0.1.3 (Rob 11 Dec 17:06): port codes said as names (GBSOU -> Southampton), types with a capital letter; 0.1.2 (Rob 11 Dec 16:54-17:00): HQ's photo finder also gets the IMO number (Commons files ships under it); 0.1.1 (live look 11 Dec 16:46): the ETA ships send (month-day hours:minutes) said properly; a past ETA not shown
 COMPONENT = 'sea'
 CONTRACT = '1.0'
 ATTRIBUTION = ('Ships: Open Waters AIS (openwaters.io/ais) - contains information from the Open Waters AIS volunteer '
@@ -480,11 +480,24 @@ def ago(seconds: float) -> str:
     return f'{h} hour{"s" if h > 1 else ""} ago'
 
 
+# 0.1.3: the port codes crews most often type as a destination near the UK (UN/LOCODE), said as names
+PORTS = {'GBSOU': 'Southampton', 'GBPME': 'Portsmouth', 'GBDVR': 'Dover', 'GBFXT': 'Felixstowe', 'GBHRW': 'Harwich',
+         'GBTIL': 'Tilbury', 'GBLGP': 'London Gateway', 'GBLON': 'London', 'GBIMM': 'Immingham', 'GBHUL': 'Hull',
+         'GBGSY': 'Grimsby', 'GBTEE': 'Teesport', 'GBLIV': 'Liverpool', 'GBBEL': 'Belfast', 'GBHLY': 'Holyhead',
+         'GBABD': 'Aberdeen', 'GBPLY': 'Plymouth', 'GBPOO': 'Poole', 'GBFAL': 'Falmouth', 'GBNHV': 'Newhaven',
+         'GBGRG': 'Grangemouth', 'GBMLF': 'Milford Haven', 'NLRTM': 'Rotterdam', 'NLAMS': 'Amsterdam', 'NLVLI': 'Vlissingen',
+         'BEANR': 'Antwerp', 'BEZEE': 'Zeebrugge', 'DEHAM': 'Hamburg', 'DEBRV': 'Bremerhaven', 'FRLEH': 'Le Havre',
+         'FRCQF': 'Calais', 'FRDKK': 'Dunkirk', 'FRCER': 'Cherbourg', 'FRSML': 'St Malo', 'IEDUB': 'Dublin', 'IEORK': 'Cork',
+         'IEROE': 'Rosslare', 'ESBIO': 'Bilbao', 'ESVLC': 'Valencia', 'ESALG': 'Algeciras', 'NOOSL': 'Oslo',
+         'DKEBJ': 'Esbjerg', 'DKAAR': 'Aarhus'}
+
+
 def nice_dest(v) -> str:
     s = clean(v, 40)
     if len(re.sub(r'[^A-Za-z0-9]', '', s)) < 2 or s.count('?') >= 2:
         return ''                                      # e.g. "????????0": nothing useful typed
-    return s
+    code = re.sub(r'[\s>]', '', s.upper())
+    return PORTS.get(code, s) if re.fullmatch(r'[A-Z]{2}[A-Z0-9]{3}', code) else s
 
 
 def nice_eta(v, now=None) -> str:
@@ -554,6 +567,7 @@ def details(entity_id: str) -> dict:
     info = fetch_details(mmsi) if x['kind'] != 'aton' else None
     info = info or {}
     words = clean(info.get('ship_type'), 40) if isinstance(info.get('ship_type'), str) else ''
+    words = words[:1].upper() + words[1:] if words else ''          # 0.1.3: "cruise ship" -> "Cruise ship"
     add('Type', words or type_words(x['kind'], x['type']) or 'Not known')
     now = time.time()
     if x['kind'] != 'aton':

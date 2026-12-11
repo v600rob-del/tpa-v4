@@ -91,20 +91,6 @@ const SHIP_MARK='M16 3.2 28.8 16 16 28.8 3.2 16Z';
 const SHIP_WORDS=Object.freeze({cargo:'Cargo ship',tanker:'Tanker',passenger:'Passenger ship or ferry',fast:'High-speed craft',fishing:'Fishing boat',
   tug:'Tug',pleasure:'Pleasure boat',sailing:'Sailing boat',service:'Pilot or work boat',rescue:'Rescue boat',military:'Military ship',
   other:'Ship (type not known)',mark:'Navigation mark','rescue-air':'Search and rescue aircraft'});
-// side-on type pictures for the box (TPA's own simple drawings, 100 x 23, bow to the right): [hull and structure, light parts]
-const SHIP_PICS=Object.freeze({
-  cargo:['M3 17.6H97L93 24.4H9.6Q6 24.4 3 17.6ZM76 6.8h11v10.8H76ZM82 3.2h3v3.6h-3Z','M18 11.4h9.6v6.2H18ZM28.6 11.4h9.6v6.2h-9.6ZM39.2 11.4h9.6v6.2h-9.6ZM49.8 11.4h9.6v6.2h-9.6ZM60.4 11.4h9.6v6.2h-9.6ZM23 6.2h9.6v5.2H23ZM44.2 6.2h9.6v5.2h-9.6Z'],
-  tanker:['M3 16.4H97L93 24.4H9.6Q6 24.4 3 16.4ZM8 7.2h12v9.2H8ZM14 3.6h3v3.6h-3Z','M24 14.2h68v2.2H24ZM34 11.6h2v2.6h-2ZM52 11.6h2v2.6h-2ZM70 11.6h2v2.6h-2Z'],
-  passenger:['M3 15.8H97L92 24.4H9Q5.6 24.4 3 15.8ZM16 5.4h8v3.4h-8Z','M10 8.8h74l6 7H10ZM14 11h3v2h-3ZM20 11h3v2h-3ZM26 11h3v2h-3ZM32 11h3v2h-3ZM38 11h3v2h-3ZM44 11h3v2h-3ZM50 11h3v2h-3ZM56 11h3v2h-3ZM62 11h3v2h-3ZM68 11h3v2h-3Z'],
-  fast:['M10 18.4H90L86 22.6H13ZM10 22.6h22v1.8H10ZM64 22.6h22v1.8H64Z','M22 12h52l8 6.4H18Z'],
-  fishing:['M14 16.6H86L80 24.4H20Q16 24.4 14 16.6ZM24 4.8h1.6v11.8H24Z','M60 9.6h14v7H60ZM25.6 6l22 10.6h-2.4L25.6 7.6Z'],
-  tug:['M10 16.6H86Q90 15 92 12.8L90 24.4H18Q12 24.4 10 16.6ZM50 3.6h2.4v5h-2.4Z','M38 8.6h20v8H38ZM60 12h12v4.6H60Z'],
-  pleasure:['M14 17.6H88Q86 21.6 82 24.4H22Q16 22.8 14 17.6Z','M30 11.4h34l10 6.2H26ZM36 13h6v2h-6ZM46 13h6v2h-6Z'],
-  sailing:['M16 19H86Q84 22.4 80 24.4H24Q18 23 16 19ZM48 1.6h1.4V19H48Z','M50 3 76 17.4H50ZM46.6 5 30 17.4h16.6Z'],
-  service:['M14 17.2H86Q88 15.4 89 14L86 24.4H20Q15 24.4 14 17.2Z','M36 9.4h22v7.8H36ZM40 11.4h4v2.4h-4ZM48 11.4h4v2.4h-4Z'],
-  rescue:['M12 17.2H88Q90 15 91 13L87 24.4H18Q13 24.4 12 17.2Z','M36 8.6h24v8.6H36ZM46 4h4v4.6h-4Z'],
-  military:['M3 16.6H97L92 24.4H9Q5.4 24.4 3 16.6ZM44 4h2v4h-2Z','M30 9h30l4 7.6H26ZM66 12h10v4.6H66ZM82 13.2h8v1.6h-8Z'],
-  other:['M3 17H97L93 24.4H9.6Q6 24.4 3 17ZM70 7h12v10H70Z','M20 11.6h46v5.4H20Z']});
 const PLANE_PHOTOS_ON=!KIDS&&new URLSearchParams(location.search).get('planephotos')!=='0';
 function planeAsk(e,d){const rows=Array.isArray(d.rows)?d.rows:[],get=l=>String(rows.find(x=>x&&x.label===l)?.value||'').trim();
   const reg=get('Registration').toUpperCase().replace(/[^A-Z0-9-]/g,'');
@@ -194,7 +180,9 @@ const POI=[
 ['Bristol',-2.588,51.454],['Cardiff',-3.179,51.481],['Swansea',-3.944,51.621],['Exeter',-3.534,50.718],
 ['Plymouth',-4.142,50.375],['Southampton',-1.404,50.909],['Brighton',-0.137,50.822],['Edinburgh',-3.189,55.953],
 ['Glasgow',-4.252,55.864],['Aberdeen',-2.094,57.149],['Dundee',-2.974,56.462],['Inverness',-4.226,57.477],
-['Stirling',-3.935,56.116],['Perth',-3.432,56.395],['Belfast',-5.930,54.597],['Derry',-7.311,54.997]
+['Stirling',-3.935,56.116],['Perth',-3.432,56.395],['Belfast',-5.930,54.597],['Derry',-7.311,54.997],
+// 4.141.3 (ships, Rob 11 Dec 2026): the main ports, so people can go straight to the ships ('Portsmouth' found nothing)
+['Portsmouth',-1.091,50.799],['Dover',1.313,51.126],['Folkestone',1.179,51.081],['Ramsgate',1.42,51.336],['Felixstowe',1.351,51.962],['Harwich',1.285,51.944],['Tilbury',0.358,51.462],['Lowestoft',1.751,52.475],['Great Yarmouth',1.729,52.608],['Immingham',-0.218,53.613],['Grimsby',-0.08,53.567],['Sunderland',-1.383,54.906],['Hartlepool',-1.211,54.692],['Whitby',-0.614,54.486],['Poole',-1.987,50.715],['Weymouth',-2.455,50.609],['Falmouth',-5.071,50.153],['Penzance',-5.537,50.118],['Newhaven',0.056,50.792],['Cowes',-1.298,50.762],['Lymington',-1.545,50.758],['Milford Haven',-5.033,51.713],['Pembroke Dock',-4.942,51.693],['Fishguard',-4.979,51.994],['Holyhead',-4.633,53.309],['Heysham',-2.915,54.035],['Barrow-in-Furness',-3.228,54.111],['Stranraer',-5.027,54.903],['Cairnryan',-5.035,54.971],['Larne',-5.817,54.855],['Greenock',-4.761,55.948],['Oban',-5.471,56.415],['Ullapool',-5.16,57.896],['Stornoway',-6.388,58.209],['Kirkwall',-2.959,58.982],['Lerwick',-1.145,60.155],['Peterhead',-1.784,57.505],['Grangemouth',-3.722,56.016],['Douglas',-4.481,54.15]
 ];
 // 4.73.1 (Rob 18 Nov 00:30: "bus stops off as default, but turn onable in the tracking layers ... they overcomplicate the
 // screen for the users who wont need them"): these layers start switched off; a visitor who switches one on keeps it on
@@ -843,21 +831,15 @@ async function loadDetails(e,box){
           const ph=planePhoto(q,a=>{const live=box.querySelector('.detail-picture.air');if(live&&open())realPhoto(live,a,q.reg,'aircraft');},open);
           if(ph)realPhoto(box4,ph,q.reg,'aircraft');}}}
     if(e.component==='sea'){   // 4.141.0
-      const v=typeof d.picture==='string'&&Object.hasOwn(SHIP_WORDS,d.picture)?d.picture:'other',pair=SHIP_PICS[v];
-      const box5=document.createElement('div');box5.className='detail-picture sea photo s-'+v;   // 4.141.1: the light panel, like the bus and train pictures
-      // 4.141.2: marks and rescue aircraft (no side-on drawing) start with their map shape, until the photo arrives
-      const plain=!pair?'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 0 112 32"><path d="'+(v==='mark'?SHIP_MARK:ICON_PATHS.air[0])+'" fill="'+(v==='mark'?'#f7d21e':'#ff7a1a')+'" stroke="#22303f" stroke-width="1.2"/></svg>':'';
+      const v=typeof d.picture==='string'&&Object.hasOwn(SHIP_WORDS,d.picture)?d.picture:'other';
+      // 4.141.3 (Rob 17:06: "The pics before one loads could be better"): the box opens on the typical photo of its type
+      // (the server keeps all of them ready) and the ship's own photo replaces it when there is one. If even that cannot
+      // load, a plain light panel says it is finding a photo - never a drawing.
+      const box5=document.createElement('div');box5.className='detail-picture sea pre s-'+v;
       const tag=document.createElement('span');tag.className='pic-tag';tag.textContent=SHIP_WORDS[v];
-      if(pair){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 100 26');svg.setAttribute('aria-hidden','true');
-        const SHADE={cargo:'#3fae5c',tanker:'#e0483e',passenger:'#3b7be6',fast:'#f2c230',fishing:'#f08a3c',tug:'#27b8b8',pleasure:'#c063d8',
-          sailing:'#f4f6f8',service:'#8fa3b8',rescue:'#ff7a1a',military:'#9aa58a',other:'#c9d0d8'}[v];
-        const a=document.createElementNS('http://www.w3.org/2000/svg','path');a.setAttribute('d',pair[0]);a.setAttribute('fill','#22303f');svg.append(a);
-        const b2=document.createElementNS('http://www.w3.org/2000/svg','path');b2.setAttribute('d',pair[1]);b2.setAttribute('fill',SHADE);
-        b2.setAttribute('stroke','#22303f');b2.setAttribute('stroke-width','0.5');svg.append(b2);
-        const img=document.createElement('img');img.alt='Drawing of a '+SHIP_WORDS[v].toLowerCase();   // stands in until a photo is found
-        img.src='data:image/svg+xml,'+encodeURIComponent(new XMLSerializer().serializeToString(svg).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '));
-        img.className='ship-drawing';box5.append(tag,img);}
-      else{const img=document.createElement('img');img.alt=SHIP_WORDS[v];img.className='ship-drawing';img.src='data:image/svg+xml,'+encodeURIComponent(plain);box5.append(tag,img);}
+      const img=document.createElement('img');img.alt='Photo of '+SHIP_WORDS[v].toLowerCase();img.decoding='async';img.src='/api/v4/shipphoto/img/T_'+v+'.jpg';
+      img.addEventListener('error',()=>{box5.classList.add('waiting');tag.textContent='Finding a photo\u2026';img.removeAttribute('src');},{once:true});
+      box5.append(tag,img);
       const mmsi=String(e.id||'').replace(/^sea:/,'');
       if(SHIP_PHOTOS_ON&&/^\d{7,9}$/.test(mmsi)){const open=()=>box.isConnected&&!!state.selected&&state.selected.id===e.id;   // 4.141.2: every ship (its own photo, or a typical one)
         const key='s:'+mmsi,ans=PHOTO_ANS.get(key),url='/api/v4/shipphoto?mmsi='+mmsi+'&kind='+encodeURIComponent(v),show=a=>{const live=box.querySelector('.detail-picture.sea');if(live&&open())realPhoto(live,a,mmsi,'ship');};

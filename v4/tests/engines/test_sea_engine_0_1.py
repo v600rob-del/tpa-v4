@@ -165,7 +165,7 @@ class SeaEngine(unittest.TestCase):
         rows = {r['label']: (r['value'], r.get('more', False)) for r in d['rows']}
         self.assertEqual(rows['Type'], ('Cargo ship', False))
         self.assertEqual(rows['Status'], ('Moving at 12 knots, heading east', False))
-        self.assertEqual(rows['Destination'], ('GBHUL', False))
+        self.assertEqual(rows['Destination'], ('Hull', False))          # 0.1.3: GBHUL said as a name
         self.assertEqual(rows['ETA'], ('Sat 12 Dec, 14:00 UTC', False))
         self.assertEqual(rows['Flag'], ('United Kingdom', True))
         self.assertEqual(rows['Home port'], ('Hull', True))
@@ -196,6 +196,15 @@ class SeaEta(unittest.TestCase):
         self.assertEqual(e.nice_eta('12-09 11:00', now), '')                          # two days ago: an old ETA, left out
         self.assertEqual(e.nice_eta('2026-12-12T14:00:00Z', now), 'Sat 12 Dec, 14:00 UTC')
         self.assertEqual(e.nice_eta('00-00 24:60', now), '')
+
+    def test_port_codes_and_types(self):
+        e = load({'TPA_SEA_TEST_URL': 'http://127.0.0.1:9', 'TPA_SEA_KEY': 'x'})
+        self.assertEqual(e.nice_dest('GBSOU'), 'Southampton')
+        self.assertEqual(e.nice_dest('GB SOU'), 'Southampton')
+        self.assertEqual(e.nice_dest('NLRTM'), 'Rotterdam')
+        self.assertEqual(e.nice_dest('XXABC'), 'XXABC')            # an unknown code stays as typed
+        self.assertEqual(e.nice_dest('FAWLEY'), 'FAWLEY')
+        self.assertEqual(e.nice_dest('????????0'), '')
 
 
 if __name__ == '__main__':
