@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""tpa-ship-check (11 Dec 2026, Rob 22:32 "we need to work on recognition a bit"): LOOK-ONLY, one ship.
+
+Why did a ship get the wrong photo or a wrong destination (YARMOUTH BELLE, MMSI 235058408, on the Thames: a picture of
+an ocean cargo ship, destination "KINGSTON, JAMAICA")? For the MMSI given, this shows:
+  1. everything Open Waters AIS sends for it (no secrets in it; the token itself is never printed)
+  2. whether Wikidata knows a ship with that MMSI (or its IMO), and that ship's Commons category and photo
+  3. which Commons categories are named after the ship ("NAME (ship, YEAR)") - possibly other ships of the same name
+  4. how many ships with a UK MMSI (232-235...) Wikidata knows: how much a Wikidata route would find
+Run: sudo python3 tpa-ship-check 235058408   (reads the token from /etc/tpa/sea.env). Changes nothing; writes nothing.
+"""
+import json
+import re
+import sys
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+UA = 'TPA-live-map/ship-check (https://tpalive.co.uk; tpaprojectuk@gmail.com)'
+
+
+def key():
+    try:
+        for line in open('/etc/tpa/sea.env', encoding='utf-8'):
+            m = re.match(r'\s*TPA_SEA_KEY\s*=\s*"?([^"\s]+)', line)
+            if m:
+                return m.group(1)
+    except OSError:
+        pass
+    return ''
+
+
+def get(url, headers=None, timeout=25):
+    req = Request(url, headers={'User-Agent': UA, 'Accept': 'application/json', **(headers or {})})
+    with urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode('utf-8', 'replace'))
+
+
+def sparql(q):
+    return get('https://query.wikidata.org/sparql?' + urlencode({'format': 'json', 'query': q}), timeout=60)['results']['bindings']
+
+
+def main():
+    mmsi = (sys.argv[1] if len(sys.argv) > 1 else '235058408').strip()
+    if not re.fullmatch(r'\d{9}', mmsi):
+        sys.exit('Give a 9-digit MMSI')
+    print(f'=== 1. Open Waters AIS: everything it sends for MMSI {mmsi}')
+    info = {}
+    k = key()
+    try:
+        info = get('https://ais.openwaters.io/v1/vessels/' + mmsi, {'Authorization': 'Bearer ' + k} if k else None)
+        print(json.dumps(info, indent=1, ensure_ascii=False)[:4000])
+    except Exception as e:
+        print('   could not ask:', type(e).__name__, str(e)[:120])
+    data = info.get('data', info) if isinstance(info, dict) else {}
+    name = str(data.get('name') or data.get('shipname') or (sys.argv[2] if len(sys.argv) > 2 else '')).strip()
+    imo = re.sub(r'\D', '', str(data.get('imo') or ''))
+
+    print('\n=== 2. Wikidata: a ship with this MMSI' + (f' or IMO {imo}' if imo else ''))
+    try:
+        cond = f'{{ ?s wdt:P587 "{mmsi}" }}' + (f' UNION {{ ?s wdt:P458 "{imo}" }}' if len(imo) == 7 else '')
+        rows = sparql('SELECT ?s ?sLabel ?cat ?img ?mmsi ?imo WHERE { ' + cond + ' OPTIONAL{?s wdt:P373 ?cat} '
+                      'OPTIONAL{?s wdt:P18 ?img} OPTIONAL{?s wdt:P587 ?mmsi} OPTIONAL{?s wdt:P458 ?imo} '
+                      'SERVICE wikibase:label { bd:serviceParam wikibase:language "en" } }')
+        if not rows:
+            print('   none')
+        for r in rows:
+            print('  ', {k2: v['value'] for k2, v in r.items()})
+    except Exception as e:
+        print('   could not ask:', type(e).__name__, str(e)[:120])
+
+    print(f'\n=== 3. Commons categories named after "{name}"')
+    if name:
+        try:
+            res = get('https://commons.wikimedia.org/w/api.php?' + urlencode({
+                'action': 'query', 'list': 'search', 'srnamespace': 14, 'srlimit': 20, 'format': 'json',
+                'srsearch': f'intitle:"{name}"'}))
+            hits = [h['title'] for h in res.get('query', {}).get('search', [])]
+            print('   ' + ('\n   '.join(hits) if hits else 'none'))
+        except Exception as e:
+            print('   could not ask:', type(e).__name__, str(e)[:120])
+
+    print('\n=== 4. Wikidata ships with a UK MMSI (starting 232-235), and how many have a Commons category or photo')
+    try:
+        rows = sparql('SELECT (COUNT(DISTINCT ?s) AS ?n) (COUNT(DISTINCT ?c) AS ?withcat) (COUNT(DISTINCT ?p) AS ?withphoto) '
+                      'WHERE { ?s wdt:P587 ?m . FILTER(REGEX(?m, "^23[2-5]")) '
+                      'OPTIONAL{?s wdt:P373 ?cat . BIND(?s AS ?c)} OPTIONAL{?s wdt:P18 ?img . BIND(?s AS ?p)} }')
+        print('  ', {k2: v['value'] for k2, v in rows[0].items()} if rows else 'none')
+        rows = sparql('SELECT (COUNT(DISTINCT ?s) AS ?n) WHERE { ?s wdt:P587 ?m }')
+        print('   all countries:', rows[0]['n']['value'] if rows else '?')
+    except Exception as e:
+        print('   could not ask:', type(e).__name__, str(e)[:120])
+
+
+if __name__ == '__main__':
+    main()
