@@ -38,7 +38,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.1.3'   # 0.1.3 (Rob 11 Dec 17:06): port codes said as names (GBSOU -> Southampton), types with a capital letter; 0.1.2 (Rob 11 Dec 16:54-17:00): HQ's photo finder also gets the IMO number (Commons files ships under it); 0.1.1 (live look 11 Dec 16:46): the ETA ships send (month-day hours:minutes) said properly; a past ETA not shown
+ENGINE_VERSION = '0.2.0'   # 0.2.0 (Rob 11 Dec 2026 22:46, YARMOUTH BELLE on the Thames): a boat under 45 m gets a small-boat typical photo (never an ocean freighter); the destination said to be as typed by the crew; 0.1.3 (Rob 11 Dec 17:06): port codes said as names (GBSOU -> Southampton), types with a capital letter; 0.1.2 (Rob 11 Dec 16:54-17:00): HQ's photo finder also gets the IMO number (Commons files ships under it); 0.1.1 (live look 11 Dec 16:46): the ETA ships send (month-day hours:minutes) said properly; a past ETA not shown
 COMPONENT = 'sea'
 CONTRACT = '1.0'
 ATTRIBUTION = ('Ships: Open Waters AIS (openwaters.io/ais) - contains information from the Open Waters AIS volunteer '
@@ -544,6 +544,21 @@ def fetch_details(mmsi: str):
     return info
 
 
+SMALL_M = 45        # 0.2.0: under this length, a small-boat typical photo
+SMALL_KIND = {'passenger': 'small-pass', 'cargo': 'small-cargo', 'tanker': 'small-cargo', 'other': 'small-other'}
+
+
+def photo_kind(var: str, length) -> str:
+    """0.2.0 (Rob 11 Dec 2026 22:46, "Size-aware typical photos"): the typical photo shown until (or instead of) the ship's
+    own: by type and, for passenger, cargo, tanker and other, by size. YARMOUTH BELLE (28 m, type 99 "other") had been
+    shown an ocean freighter."""
+    try:
+        m = float(length)
+    except (TypeError, ValueError):
+        return var
+    return SMALL_KIND.get(var, var) if 0 < m < SMALL_M else var
+
+
 def measure(v, unit='m'):
     x = num(v, 0.1, 100000) if not isinstance(v, str) else num(float(v), 0.1, 100000) if re.fullmatch(r'\d+(\.\d+)?', v.strip()) else None
     if x is None:
@@ -578,7 +593,11 @@ def details(entity_id: str) -> dict:
         else:
             add('Status', NAV.get(x['nav']) if x['nav'] in (1, 5, 6) else 'Not moving')
         dest = nice_dest(info.get('destination'))
-        add('Destination', dest)
+        typed = clean(info.get('destination'), 40)
+        # 0.2.0 (Rob 11 Dec 2026 22:46): the crew types it by hand (YARMOUTH BELLE, on the Thames at Kingston, sends
+        # "KINGSTON, JAMAICA"), so the box says so; a port code we turned into a name shows what was typed
+        add('Destination', (dest + (' (as typed by the crew)' if dest == typed else f' (as typed by the crew: {typed.upper()})'))
+            if dest else '')
         if dest:
             add('ETA', nice_eta(info.get('eta')))
     add('Last report', ago(now - x['seen']))
@@ -604,7 +623,7 @@ def details(entity_id: str) -> dict:
     add('Heard by', 'AISHub contributors' if 'aishub' in src else 'Open Waters volunteer receivers'
         if src.startswith(('station', 'udp')) else 'BarentsWatch / Norwegian Coastal Administration' if 'barents' in src
         else clean(x['source'], 40), True)
-    out['picture'] = x['variant']
+    out['picture'] = photo_kind(x['variant'], info.get('length')) if x['kind'] == 'vessel' else x['variant']   # 0.2.0
     out['flickr'] = x['name'] if x['kind'] == 'vessel' and len(re.sub(r'[^A-Za-z]', '', x['name'])) >= 3 else ''
     if isinstance(info.get('commons_category'), str) and info['commons_category'].strip():
         out['commons'] = 1                             # HQ asks /photo for the folder (never taken from the page)

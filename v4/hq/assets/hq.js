@@ -90,7 +90,8 @@ const SHIP_SMALL='M16 6.4C18.4 9 19.4 12.2 19.4 15.6V25.8Q19.4 27.6 17.6 27.6H14
 const SHIP_MARK='M16 3.2 28.8 16 16 28.8 3.2 16Z';
 const SHIP_WORDS=Object.freeze({cargo:'Cargo ship',tanker:'Tanker',passenger:'Passenger ship or ferry',fast:'High-speed craft',fishing:'Fishing boat',
   tug:'Tug',pleasure:'Pleasure boat',sailing:'Sailing boat',service:'Pilot or work boat',rescue:'Rescue boat',military:'Military ship',
-  other:'Ship (type not known)',mark:'Navigation mark','rescue-air':'Search and rescue aircraft'});
+  other:'Ship (type not known)',mark:'Navigation mark','rescue-air':'Search and rescue aircraft',
+  'small-pass':'Small passenger boat','small-cargo':'Barge or small cargo boat','small-other':'Small boat (type not known)'});   // 4.143.0: under 45 m
 const PLANE_PHOTOS_ON=!KIDS&&new URLSearchParams(location.search).get('planephotos')!=='0';
 function planeAsk(e,d){const rows=Array.isArray(d.rows)?d.rows:[],get=l=>String(rows.find(x=>x&&x.label===l)?.value||'').trim();
   const reg=get('Registration').toUpperCase().replace(/[^A-Z0-9-]/g,'');

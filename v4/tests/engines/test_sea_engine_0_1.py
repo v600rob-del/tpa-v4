@@ -165,7 +165,7 @@ class SeaEngine(unittest.TestCase):
         rows = {r['label']: (r['value'], r.get('more', False)) for r in d['rows']}
         self.assertEqual(rows['Type'], ('Cargo ship', False))
         self.assertEqual(rows['Status'], ('Moving at 12 knots, heading east', False))
-        self.assertEqual(rows['Destination'], ('Hull', False))          # 0.1.3: GBHUL said as a name
+        self.assertEqual(rows['Destination'], ('Hull (as typed by the crew: GBHUL)', False))   # 0.1.3: GBHUL as a name; 0.2.0
         self.assertEqual(rows['ETA'], ('Sat 12 Dec, 14:00 UTC', False))
         self.assertEqual(rows['Flag'], ('United Kingdom', True))
         self.assertEqual(rows['Home port'], ('Hull', True))
@@ -185,6 +185,25 @@ class SeaEngine(unittest.TestCase):
         asked = len(self.fake.asked)
         self.e.details('sea:232000001')
         self.assertEqual(len(self.fake.asked), asked)                  # kept: Open Waters not asked again within the hour
+
+    def test_small_boat_photo_and_crew_destination(self):
+        # 0.2.0 (Rob 11 Dec 2026 22:32): YARMOUTH BELLE, 28 m, AIS type 99, on the Thames, sends "KINGSTON, JAMAICA"
+        self.fake.features.append(feat('235058408', 51.41, -0.31, name='YARMOUTH BELLE', type=99, sog=3, cog=188, nav_status=0))
+        self.fake.features.append(feat('232000003', 51.45, 0.35, name='BIG BOX', type=99, sog=10, cog=90, nav_status=0))
+        self.fake.features.append(feat('232000004', 51.46, 0.36, name='RIVER BUS', type=60, sog=10, cog=90, nav_status=0))
+        self.fake.details['235058408'] = {'name': 'YARMOUTH BELLE', 'particulars': {'destination': 'KINGSTON, JAMAICA', 'length': 28}}
+        self.fake.details['232000003'] = {'name': 'BIG BOX', 'particulars': {'length': 199}}
+        self.fake.details['232000004'] = {'name': 'RIVER BUS', 'particulars': {'length': 38.5}}
+        self.e.fetch_round()
+        d = self.e.details('sea:235058408')
+        rows = {r['label']: r['value'] for r in d['rows']}
+        self.assertEqual(rows['Destination'], 'KINGSTON, JAMAICA (as typed by the crew)')
+        self.assertEqual(d['picture'], 'small-other')
+        self.assertEqual(self.e.details('sea:232000003')['picture'], 'other')       # a big ship keeps the ship photo
+        self.assertEqual(self.e.details('sea:232000004')['picture'], 'small-pass')
+        self.assertEqual(self.e.photo_kind('cargo', None), 'cargo')                 # size not known: by type only
+        self.assertEqual(self.e.photo_kind('tanker', 30), 'small-cargo')
+        self.assertEqual(self.e.photo_kind('fishing', 12), 'fishing')
 
 
 class SeaEta(unittest.TestCase):

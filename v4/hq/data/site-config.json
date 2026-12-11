@@ -131,7 +131,7 @@
     },
     {
       "layer": "Bus, plane and ship photos",
-      "text": "Real photos of a bus, plane or ship, where there is one, come from Wikimedia Commons, matched by number plate, registration or IMO number. Each is free to reuse. Click a photo to see it bigger, with its credit (photographer and licence). A plane or ship with no photo of its own may show one like it, always labelled \"Not this plane\" or \"Not this ship\". Photos are kept and shown from TPA's own address: your browser never contacts another site.",
+      "text": "Real photos of a bus, plane or ship, where there is one, come from Wikimedia Commons, matched by number plate, registration, or a ship's IMO or MMSI number (also through Wikidata). Each is free to reuse. Click a photo to see it bigger, with its credit (photographer and licence). A plane or ship with no photo of its own may show one like it, always labelled \"Not this plane\" or \"Not this ship\". Photos are kept and shown from TPA's own address: your browser never contacts another site.",
       "url": "https://commons.wikimedia.org/",
       "status": "In use"
     },

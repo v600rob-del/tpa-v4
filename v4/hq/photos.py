@@ -34,7 +34,7 @@ import ssl
 import threading
 import time
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import unquote, urlencode
 from urllib.request import Request, urlopen
 
 API = 'https://commons.wikimedia.org/w/api.php'
@@ -719,7 +719,14 @@ SHIP_TYPICAL = {
     'other': ('File:Daiwan Wisdom (IMO 9427134).jpg', 'a typical ship'),
     'mark': ('File:Waltershofer Hafen, Buoy, WPAhoi, Hamburg (P1080505).jpg', 'a typical navigation buoy'),
     'rescue-air': ('File:G-CIJX AgustaWestland AW139 English Channel 2016.jpg', 'a typical rescue helicopter'),
+    # 4.143.0 (Rob 11 Dec 2026 22:46, "Size-aware typical photos"): boats under 45 m, so a 28 m Thames boat never gets an
+    # ocean freighter (YARMOUTH BELLE, AIS type 99 "other")
+    'small-pass': ('File:"French Brothers", Windsor - geograph.org.uk - 908809.jpg', 'a typical river passenger boat'),
+    'small-cargo': ('File:Thames gravel barge.jpg', 'a typical barge'),
+    'small-other': ("File:Workboat 'Mowgli' moored at Padstow - geograph.org.uk - 1294275.jpg", 'a typical small boat'),
 }
+SHIP_RULES = 2     # 4.143.0: "no photo" answers made before the Wikidata step are looked up again
+WIKIDATA = 'https://query.wikidata.org/sparql'
 SHIP_FILE = re.compile(r'(?:^|/)(?:File:)?([^/|#?]{3,200}\.(?:jpe?g|png))$', re.I)
 
 
@@ -735,6 +742,8 @@ class ShipFinder(Finder):
         return 'S' + m if 7 <= len(m) <= 9 else ''
 
     def fresh(self, rec) -> bool:
+        if rec.get('state') == 'none' and rec.get('shiprules', 1) < SHIP_RULES:
+            return False                          # 4.143.0
         keep = FOUND_KEEP_S if rec.get('state') == 'found' else NONE_KEEP_S if rec.get('state') == 'none' else ERROR_KEEP_S
         return time.time() - float(rec.get('at', 0)) <= keep
 
@@ -818,6 +827,8 @@ class ShipFinder(Finder):
                     break
         best = self._pick(pages)
         if not best:
+            best = self.from_wikidata(n[1:], imo, name)      # 4.143.0
+        if not best:
             m = SHIP_FILE.search(str(got.get('image') or '').strip())
             if m:
                 info = self.call(action='query', titles='File:' + m.group(1).replace('_', ' '), prop='imageinfo',
@@ -825,7 +836,55 @@ class ShipFinder(Finder):
                 best = self._pick((info.get('query') or {}).get('pages', []))
         rec = self._keep(n, best)
         rec['name'] = name
+        rec['shiprules'] = SHIP_RULES
         return rec
+
+    def from_wikidata(self, mmsi, imo, name):
+        """4.143.0 (Rob 11 Dec 2026 22:46, "Wikidata exact match"): Wikidata records many ships' IMO and MMSI numbers with their
+        Commons folder (P373) and photo (P18): 818 ships with a UK MMSI, 505 with a folder (measured 11 Dec). An IMO number is
+        never given to another ship, so an IMO match is trusted. An MMSI can pass to another boat, so an MMSI match also needs
+        the name to agree."""
+        mmsi = re.sub(r'\D', '', str(mmsi or ''))
+        imo = re.sub(r'\D', '', str(imo or ''))
+        if not 7 <= len(mmsi) <= 9 and len(imo) != 7:
+            return []
+        parts = ([f'{{ ?s wdt:P458 "{imo}" . BIND(1 AS ?byimo) }}'] if len(imo) == 7 else []) + \
+                ([f'{{ ?s wdt:P587 "{mmsi}" }}'] if 7 <= len(mmsi) <= 9 else [])
+        q = ('SELECT ?s ?byimo ?cat ?img ?label WHERE { ' + ' UNION '.join(parts) + ' OPTIONAL{?s wdt:P373 ?cat} '
+             'OPTIONAL{?s wdt:P18 ?img} OPTIONAL{?s rdfs:label ?label} } LIMIT 40')
+        rows = json.loads(self.fetch(WIKIDATA + '?' + urlencode({'format': 'json', 'query': q}), 500_000)) \
+            .get('results', {}).get('bindings', [])
+        plain = re.sub(r'[^a-z0-9]', '', str(name or '').lower())
+        items = {}
+        for r in rows:
+            it = items.setdefault(r.get('s', {}).get('value', ''), {'imo': False, 'names': set(), 'cats': [], 'imgs': []})
+            it['imo'] |= 'byimo' in r
+            if 'label' in r:
+                it['names'].add(re.sub(r'[^a-z0-9]', '', r['label']['value'].lower()))
+            for k, key in (('cats', 'cat'), ('imgs', 'img')):
+                v = r.get(key, {}).get('value', '')
+                if v and v not in it[k]:
+                    it[k].append(v)
+        for it in sorted(items.values(), key=lambda i: not i['imo']):
+            if not it['imo'] and not (plain and any(plain == x or (len(plain) >= 5 and (plain in x or x in plain))
+                                                    for x in it['names'] if x)):
+                continue                          # an MMSI match whose name differs: possibly another boat
+            pages = []
+            for cat in it['cats'][:2]:
+                if not any(ord(c) < 32 for c in cat):
+                    pages += self.files_in(cat[:200])
+            best = self._pick(pages)
+            if best:
+                return best
+            for img in it['imgs'][:2]:
+                m = SHIP_FILE.search(unquote(img))
+                if m:
+                    info = self.call(action='query', titles='File:' + m.group(1).replace('_', ' '), prop='imageinfo',
+                                     iiprop='url|extmetadata|timestamp|mime', iiurlwidth=THUMB_W)
+                    best = self._pick((info.get('query') or {}).get('pages', []), close_ups=False)
+                    if best:
+                        return best
+        return []
 
     def _pick(self, pages, close_ups=True):
         best = []
