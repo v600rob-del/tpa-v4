@@ -725,6 +725,7 @@ SHIP_TYPICAL = {
     'small-pass': ('File:"French Brothers", Windsor - geograph.org.uk - 908809.jpg', 'a typical river passenger boat'),
     'small-cargo': ('File:Thames gravel barge.jpg', 'a typical barge'),
     'small-other': ("File:Workboat 'Mowgli' moored at Padstow - geograph.org.uk - 1294275.jpg", 'a typical small boat'),
+    'historic': ('File:Cutty Sark (16719233476).jpg', 'a typical historic ship'),     # 4.145.0: only until its own loads
 }
 SHIP_RULES = 3     # 4.143.0: "no photo" answers made before the Wikidata step are looked up again; 4.144.0: and before
                    # the name match
@@ -769,6 +770,8 @@ class ShipFinder(Finder):
 
     @staticmethod
     def key(mmsi) -> str:
+        if re.fullmatch(r'H\d{1,10}', str(mmsi or '')):
+            return str(mmsi)                      # 4.145.0: a historic ship (sea 0.3.0)
         m = re.sub(r'\D', '', str(mmsi or ''))
         return 'S' + m if 7 <= len(m) <= 9 else ''
 
@@ -816,7 +819,7 @@ class ShipFinder(Finder):
         return out
 
     def image(self, name: str):
-        if not re.fullmatch(r'(S\d{7,9}|T_[a-z-]{3,12})\.(jpg|png)', name or ''):
+        if not re.fullmatch(r'(S\d{7,9}|H\d{1,10}|T_[a-z-]{3,12})\.(jpg|png)', name or ''):
             return None
         p = self.dir / name
         if not p.is_file():
@@ -838,8 +841,10 @@ class ShipFinder(Finder):
             rec = self._keep(n, self._pick((info.get('query') or {}).get('pages', []), close_ups=False))
             rec['name'] = words
             return rec
-        got = self.folder_for(n[1:]) if self.folder_for else {}
+        got = self.folder_for(n if n.startswith('H') else n[1:]) if self.folder_for else {}
         got = got if isinstance(got, dict) else {}
+        if n.startswith('H'):
+            return self.find_historic(n, got)
         cat = re.sub(r'^Category:', '', str(got.get('category') or '').strip(), flags=re.I)[:200]
         known = SHIP_LIST.get(n[1:])              # 4.144.0: the hand-checked list (London boats) comes first
         if known and known.get('category'):
@@ -877,6 +882,34 @@ class ShipFinder(Finder):
         if rec.get('state') == 'found' and probably:
             rec['probably'] = probably
         rec['name'] = name
+        rec['shiprules'] = SHIP_RULES
+        return rec
+
+    def find_historic(self, n, got):
+        """4.145.0 (Rob 11 Dec 2026 23:27): a historic ship's photo - its Commons folder, else its Wikidata item's folder (P373)
+        or picture (P18). The item is the ship itself (checked by hand), so no name or size check is needed."""
+        cat = re.sub(r'^Category:', '', str(got.get('category') or '').strip(), flags=re.I)[:200]
+        pages = self.files_in(cat) if cat and not any(ord(c) < 32 for c in cat) else []
+        best = self._pick(pages)
+        q = str(got.get('wikidata') or '')
+        if not best and re.fullmatch(r'Q\d{1,12}', q):
+            rows = json.loads(self.fetch(WIKIDATA + '?' + urlencode({'format': 'json', 'query':
+                   f'SELECT ?cat ?img WHERE {{ OPTIONAL {{ wd:{q} wdt:P373 ?cat }} OPTIONAL {{ wd:{q} wdt:P18 ?img }} }}'}), 200_000)) \
+                .get('results', {}).get('bindings', [])
+            for r in rows:
+                c = r.get('cat', {}).get('value', '')
+                if c and not any(ord(x) < 32 for x in c):
+                    best = self._pick(self.files_in(c[:200]))
+                if not best and r.get('img'):
+                    m = SHIP_FILE.search(unquote(r['img']['value']))
+                    if m:
+                        info = self.call(action='query', titles='File:' + m.group(1).replace('_', ' '), prop='imageinfo',
+                                         iiprop='url|extmetadata|timestamp|mime', iiurlwidth=THUMB_W)
+                        best = self._pick((info.get('query') or {}).get('pages', []), close_ups=False)
+                if best:
+                    break
+        rec = self._keep(n, best)
+        rec['name'] = str(got.get('name') or '')[:40]
         rec['shiprules'] = SHIP_RULES
         return rec
 

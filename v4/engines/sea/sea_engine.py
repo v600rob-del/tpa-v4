@@ -38,7 +38,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.2.1'   # 0.2.1 (Rob 11 Dec 2026 23:04): HQ's photo finder also gets where the boat is and its length (same-name sense check); 0.2.0 (Rob 11 Dec 2026 22:46, YARMOUTH BELLE on the Thames): a boat under 45 m gets a small-boat typical photo (never an ocean freighter); the destination said to be as typed by the crew; 0.1.3 (Rob 11 Dec 17:06): port codes said as names (GBSOU -> Southampton), types with a capital letter; 0.1.2 (Rob 11 Dec 16:54-17:00): HQ's photo finder also gets the IMO number (Commons files ships under it); 0.1.1 (live look 11 Dec 16:46): the ETA ships send (month-day hours:minutes) said properly; a past ETA not shown
+ENGINE_VERSION = '0.3.0'   # 0.3.0 (Rob 11 Dec 2026 23:27): historic ships that never move (HMS Belfast, Cutty Sark...) shown with the live ones, with their own box and Find a place; 0.2.1 (Rob 11 Dec 2026 23:04): HQ's photo finder also gets where the boat is and its length (same-name sense check); 0.2.0 (Rob 11 Dec 2026 22:46, YARMOUTH BELLE on the Thames): a boat under 45 m gets a small-boat typical photo (never an ocean freighter); the destination said to be as typed by the crew; 0.1.3 (Rob 11 Dec 17:06): port codes said as names (GBSOU -> Southampton), types with a capital letter; 0.1.2 (Rob 11 Dec 16:54-17:00): HQ's photo finder also gets the IMO number (Commons files ships under it); 0.1.1 (live look 11 Dec 16:46): the ETA ships send (month-day hours:minutes) said properly; a past ETA not shown
 COMPONENT = 'sea'
 CONTRACT = '1.0'
 ATTRIBUTION = ('Ships: Open Waters AIS (openwaters.io/ais) - contains information from the Open Waters AIS volunteer '
@@ -67,6 +67,89 @@ KNOT = 0.514444
 
 HERE = Path(__file__).resolve().parent
 WATERS = json.loads((HERE / 'data' / 'uk-waters.json').read_text(encoding='utf-8'))
+# 0.3.0 (Rob 11 Dec 2026 23:27, "famous ships docked in the UK that never move ... great to have on the map for tourists"):
+# data/historic-ships.json - from Wikidata, each checked against the National Historic Ships UK register (see its "about")
+try:
+    HISTORIC = [h for h in json.loads((HERE / 'data' / 'historic-ships.json').read_text(encoding='utf-8')).get('ships', [])
+                if isinstance(h, dict) and re.fullmatch(r'H\d{1,10}', str(h.get('id'))) and isinstance(h.get('lat'), (int, float))
+                and isinstance(h.get('lon'), (int, float)) and isinstance(h.get('name'), str)]
+except (OSError, ValueError):
+    HISTORIC = []
+HISTORIC_BY_ID = {h['id']: h for h in HISTORIC}
+HISTORIC_STATUS = {'museum': 'Preserved historic ship, kept here', 'indoors': 'Kept indoors in a museum',
+                   'sails': 'Heritage ship that still sails at times (shown live when it does)', 'restoring': 'Being restored'}
+LIVE_TWIN_KM = 5   # a heritage ship that sails is not drawn twice: its marker is hidden while it shows live this close
+SHIP_PREFIX = re.compile(r'^(hms|hmy|hmas|ss|ps|ts|rrs|rnlb|mv|ms|sy|hqs)\s+')
+
+
+def plain_name(name) -> str:
+    n = re.sub(r'[^a-z0-9 ]', '', str(name or '').lower()).strip()
+    return re.sub(r'\s+', ' ', SHIP_PREFIX.sub('', n))
+
+
+def km(a1, o1, a2, o2) -> float:
+    p1, p2 = math.radians(a1), math.radians(a2)
+    h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(o2 - o1) / 2) ** 2
+    return 12742 * math.asin(min(1.0, math.sqrt(h)))
+
+
+def live_twin(h, ships, now) -> bool:
+    """A heritage ship that sails (kind 'sails') showing live right now: by its MMSI, or its name within LIVE_TWIN_KM."""
+    want = plain_name(h['name'])
+    for x in ships:
+        if now - x['seen'] > (MOVING_KEEP if x['moving'] else STILL_KEEP):
+            continue
+        if (h.get('mmsi') and x['mmsi'] == h['mmsi']) or (plain_name(x['name']) == want and km(h['lat'], h['lon'], x['lat'], x['lon']) <= LIVE_TWIN_KM):
+            return True
+    return False
+
+
+def historic_entities(s, w, n, e, ships, now) -> list:
+    out = []
+    for h in HISTORIC:
+        if not (s <= h['lat'] <= n and w <= h['lon'] <= e):
+            continue
+        if h.get('kind') == 'sails' and live_twin(h, ships, now):
+            continue
+        out.append({'id': 'sea:' + h['id'], 'label': h['name'][:80], 'position': {'lon': h['lon'], 'lat': h['lat'], 'headingDeg': None},
+                    'quality': 'observed', 'observedAt': iso(now), 'variant': 'historic'})
+    return out
+
+
+def historic_details(eid: str) -> dict:
+    h = HISTORIC_BY_ID.get(eid[4:] if eid.startswith('sea:') else eid)
+    out = {'component': COMPONENT, 'id': eid, 'rows': []}
+    if not h:
+        out['note'] = 'Not found.'
+        return out
+    rows = out['rows']
+    what = str(h.get('what') or 'Historic ship')
+    rows.append({'label': 'What it is', 'value': what[:120]})
+    if h.get('built') and str(h['built']) not in what:
+        rows.append({'label': 'Built', 'value': str(h['built'])[:20]})
+    rows.append({'label': 'Where', 'value': str(h.get('where') or '')[:80] + (' (position approximate)' if h.get('approx') else '')})
+    rows.append({'label': 'Status', 'value': HISTORIC_STATUS.get(h.get('kind'), 'Preserved historic ship')})
+    out['picture'] = 'historic'
+    out['flickr'] = h['name'][:40]
+    if isinstance(h.get('site'), str) and re.fullmatch(r'https://[A-Za-z0-9.-]+(/[^\s"<>]*)?', h['site']):
+        out['visit'] = h['site'][:200]
+    return out
+
+
+def search(q: str) -> dict:
+    """0.3.0: Find a place - historic ships by name ("belfast" finds HMS Belfast)."""
+    q = plain_name(q)[:60]
+    if len(q) < 3:
+        return {'results': []}
+    starts, inside = [], []
+    for h in HISTORIC:
+        n = plain_name(h['name'])
+        if n.startswith(q) or plain_name(h['name']).replace(' ', '').startswith(q.replace(' ', '')):
+            starts.append(h)
+        elif q in n:
+            inside.append(h)
+    return {'results': [{'id': 'sea:' + h['id'], 'label': h['name'], 'lat': h['lat'], 'lon': h['lon']}
+                        for h in (sorted(starts, key=lambda h: len(h['name'])) + inside)[:8]]}
 _STARTS = [[a for a, _ in row] for row in WATERS['spans']]
 
 
@@ -431,6 +514,7 @@ def snapshot(view) -> dict:
     if n - s > MAX_VIEW_SPAN:
         frame['notice'] = 'Zoom in to see ships'
         return frame
+    frame['entities'].extend(historic_entities(s, w, n, e, ships, now))      # 0.3.0
     inside = [x for x in ships if s <= x['lat'] <= n and w <= x['lon'] <= e and
               now - x['seen'] <= (MARK_KEEP if x['kind'] == 'aton' else MOVING_KEEP if x['moving'] else STILL_KEEP)]
     if len(inside) > MAX_PER_VIEW:
@@ -567,6 +651,8 @@ def measure(v, unit='m'):
 
 
 def details(entity_id: str) -> dict:
+    if re.fullmatch(r'(sea:)?H\d{1,10}', entity_id or ''):
+        return historic_details(entity_id)                               # 0.3.0
     out = {'component': COMPONENT, 'id': entity_id, 'rows': []}
     mmsi = entity_id[4:] if entity_id.startswith('sea:') else ''
     with LOCK:
@@ -632,6 +718,10 @@ def details(entity_id: str) -> dict:
 
 def photo_folder(mmsi: str) -> dict:
     """For HQ's ship photo finder: the Commons folder (and picture) Open Waters names for this ship, if it has looked."""
+    h = HISTORIC_BY_ID.get(mmsi)
+    if h:                                                                  # 0.3.0: a historic ship - its Wikidata item
+        return {'mmsi': mmsi, 'category': str(h.get('commons') or '')[:200], 'image': '', 'imo': '', 'name': h['name'],
+                'wikidata': h.get('wikidata', ''), 'lat': h['lat'], 'lon': h['lon'], 'length': None, 'historic': True}
     with DETAIL_LOCK:
         got = DETAILS.get(mmsi)
     info = got[1] if got and got[1] else {}
@@ -687,8 +777,11 @@ class Handler(BaseHTTPRequestHandler):
         if split.path == '/details':
             return self.reply(200, details((q.get('id') or [''])[0][:40]))
         if split.path == '/photo':
-            m = re.sub(r'\D', '', (q.get('mmsi') or [''])[0])[:9]
+            raw = (q.get('mmsi') or [''])[0]
+            m = raw if re.fullmatch(r'H\d{1,10}', raw) else re.sub(r'\D', '', raw)[:9]     # 0.3.0: H... = a historic ship
             return self.reply(200, photo_folder(m))
+        if split.path == '/search':
+            return self.reply(200, search((q.get('q') or [''])[0][:60]))       # 0.3.0
         return self.reply(404, {'error': 'not found'})
 
     def do_POST(self):  # noqa: N802

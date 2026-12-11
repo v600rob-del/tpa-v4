@@ -206,6 +206,39 @@ class SeaEngine(unittest.TestCase):
         self.assertEqual(self.e.photo_kind('fishing', 12), 'fishing')
 
 
+    def test_historic_ships(self):
+        # 0.3.0 (Rob 11 Dec 2026 23:27): HMS Belfast etc. shown with the ships, own box, Find a place
+        self.fake.features.append(feat('235116918', 53.40, -2.99, name='DANIEL ADAMSON', type=60, sog=6, cog=90, nav_status=0))
+        self.fake.features.append(feat('232000001', 53.70, -0.30, name='HUMBER STAR', type=70, sog=11.5, cog=95, nav_status=0))
+        self.e.fetch_round()
+        snap = self.e.snapshot((51.40, -0.20, 51.60, 0.10))
+        ids = {x['id']: x for x in snap['entities']}
+        self.assertIn('sea:H757178', ids)                               # HMS Belfast
+        self.assertEqual(ids['sea:H757178']['variant'], 'historic')
+        self.assertIsNone(ids['sea:H757178']['position']['headingDeg'])
+        self.assertIn('sea:H900001', ids)                               # Tattershall Castle (hand-added)
+        mersey = {x['id'] for x in self.e.snapshot((53.30, -3.10, 53.50, -2.90))['entities']}
+        self.assertNotIn('sea:H28037240', mersey)                       # Daniel Adamson shows live: no second marker
+        self.assertIn('sea:235116918', mersey)
+        self.assertIn('sea:H689369', mersey)                            # U-534 never sails
+        d = self.e.details('sea:H757178')
+        rows = {r['label']: r['value'] for r in d['rows']}
+        self.assertEqual(rows['What it is'], 'Edinburgh-class light cruiser')
+        self.assertEqual(rows['Built'], '1939')
+        self.assertEqual(rows['Status'], 'Preserved historic ship, kept here')
+        self.assertEqual(d['visit'], 'https://www.iwm.org.uk/visits/hms-belfast')
+        self.assertEqual(d['picture'], 'historic')
+        self.assertIn('approximate', {r['label']: r['value'] for r in self.e.details('sea:H900002')['rows']}['Where'])
+        self.assertEqual(self.e.photo_folder('H757178')['wikidata'], 'Q757178')
+        found = self.e.search('belfast')['results']
+        self.assertEqual(found[0]['label'], 'HMS Belfast')
+        self.assertEqual(self.e.search('HMS Victory')['results'][0]['id'], 'sea:H213958')
+        self.assertEqual(self.e.search('cutty')['results'][0]['label'], 'Cutty Sark')
+        self.assertEqual(self.e.search('zz')['results'], [])
+        self.assertTrue(all(49.8 < h['lat'] < 61 and -8.7 < h['lon'] < 2 for h in self.e.HISTORIC))
+        self.assertGreaterEqual(len(self.e.HISTORIC), 50)
+
+
 class SeaEta(unittest.TestCase):
     def test_eta_as_ships_send_it(self):
         e = load({'TPA_SEA_TEST_URL': 'http://127.0.0.1:9', 'TPA_SEA_KEY': 'x'})

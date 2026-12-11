@@ -84,6 +84,8 @@ const STRIP_ON=UNITS_ON;
 // labelled as the type, never passed off as the ship), a real photo when the ship has its own folder on Wikimedia Commons,
 // and a plain link to Flickr's own search for the ship's name (Rob's ticks: ships and trains).
 const SHIPS_PREVIEW=!KIDS&&new URLSearchParams(location.search).get('ships')==='1';
+// 4.145.0 (Rob 11 Dec 2026 23:27): historic ships on the test address ?historic=1 until Rob says they go live
+const HISTORIC_ON=!KIDS&&new URLSearchParams(location.search).get('historic')==='1';
 const SHIP_PHOTOS_ON=!KIDS&&new URLSearchParams(location.search).get('shipphotos')!=='0';
 const SHIP_HULL='M16 2.2C19.4 5.6 21.2 10 21.2 14.6V27.6Q21.2 29.8 19 29.8H13Q10.8 29.8 10.8 27.6V14.6C10.8 10 12.6 5.6 16 2.2Z';
 const SHIP_SMALL='M16 6.4C18.4 9 19.4 12.2 19.4 15.6V25.8Q19.4 27.6 17.6 27.6H14.4Q12.6 27.6 12.6 25.8V15.6C12.6 12.2 13.6 9 16 6.4Z';
@@ -91,7 +93,10 @@ const SHIP_MARK='M16 3.2 28.8 16 16 28.8 3.2 16Z';
 const SHIP_WORDS=Object.freeze({cargo:'Cargo ship',tanker:'Tanker',passenger:'Passenger ship or ferry',fast:'High-speed craft',fishing:'Fishing boat',
   tug:'Tug',pleasure:'Pleasure boat',sailing:'Sailing boat',service:'Pilot or work boat',rescue:'Rescue boat',military:'Military ship',
   other:'Ship (type not known)',mark:'Navigation mark','rescue-air':'Search and rescue aircraft',
-  'small-pass':'Small passenger boat','small-cargo':'Barge or small cargo boat','small-other':'Small boat (type not known)'});   // 4.143.0: under 45 m
+  'small-pass':'Small passenger boat','small-cargo':'Barge or small cargo boat','small-other':'Small boat (type not known)',
+  historic:'Historic ship'});   // 4.145.0: ships kept in one place (HMS Belfast, Cutty Sark...)
+// 4.145.0 (Rob 11 Dec 2026 23:27): a historic ship is drawn side-on on a round badge, never turned - a landmark, not a mover
+const SHIP_HISTORIC='M4 20H28L24.5 26.5H7.5Z M15.2 3.6V18.4H7.4Z M16.8 6.4V18.4H24.4Z';   // 4.143.0: under 45 m
 const PLANE_PHOTOS_ON=!KIDS&&new URLSearchParams(location.search).get('planephotos')!=='0';
 function planeAsk(e,d){const rows=Array.isArray(d.rows)?d.rows:[],get=l=>String(rows.find(x=>x&&x.label===l)?.value||'').trim();
   const reg=get('Registration').toUpperCase().replace(/[^A-Z0-9-]/g,'');
@@ -600,6 +605,7 @@ function buildArtwork(e){
   if(e.component==='cameras'){icon.classList.add('road-sign','cam-sign');if(e.variant==='jamcam-off')icon.classList.add('cam-off');icon.innerHTML='<svg viewBox="0 0 32 32" focusable="false">'+CAM_ART+'</svg>';return icon;}
   if(e.component==='sea'&&!KIDS){   // 4.141.0: TPA's own top-down shapes, coloured by type (CSS), turned to the way it is going
     const v=typeof e.variant==='string'&&Object.hasOwn(SHIP_WORDS,e.variant)?e.variant:'other';icon.classList.add('ship-art','s-'+v);
+    if(v==='historic'){icon.innerHTML='<svg viewBox="0 0 32 32" focusable="false"><circle class="bg" cx="16" cy="16" r="15"/><path d="'+SHIP_HISTORIC+'"/></svg>';return icon;}
     const shape=v==='mark'?SHIP_MARK:v==='rescue-air'?ICON_PATHS.air[0]:(v==='pleasure'||v==='sailing'||v==='fishing'||v==='service'||v==='rescue'||v==='tug'||e.still)?SHIP_SMALL:SHIP_HULL;
     icon.innerHTML='<svg viewBox="0 0 32 32" focusable="false"><path d="'+shape+'"/>'+(v==='mark'?'<path class="acc" d="M16 9.6v12.8M9.6 16h12.8"/>':'')+'</svg>';
     return icon;}
@@ -842,13 +848,17 @@ async function loadDetails(e,box){
       img.addEventListener('error',()=>{box5.classList.add('waiting');tag.textContent='Finding a photo\u2026';img.removeAttribute('src');},{once:true});
       box5.append(tag,img);
       const mmsi=String(e.id||'').replace(/^sea:/,'');
-      if(SHIP_PHOTOS_ON&&/^\d{7,9}$/.test(mmsi)){const open=()=>box.isConnected&&!!state.selected&&state.selected.id===e.id;   // 4.141.2: every ship (its own photo, or a typical one)
+      if(SHIP_PHOTOS_ON&&/^(\d{7,9}|H\d{1,10})$/.test(mmsi)){   // 4.145.0: H... = a historic shipconst open=()=>box.isConnected&&!!state.selected&&state.selected.id===e.id;   // 4.141.2: every ship (its own photo, or a typical one)
         const key='s:'+mmsi,ans=PHOTO_ANS.get(key),url='/api/v4/shipphoto?mmsi='+mmsi+'&kind='+encodeURIComponent(v),show=a=>{const live=box.querySelector('.detail-picture.sea');if(live&&open())realPhoto(live,a,mmsi,'ship');};
         if(ans&&ans.state==='found')realPhoto(box5,ans,mmsi,'ship');else if(!ans){PHOTO_ANS.set(key,{state:'looking'});askPhoto(mmsi,0,show,open,url,key);}}
       let look=null;const nm=typeof d.flickr==='string'?d.flickr.trim().slice(0,40):'';
       if(nm&&!KIDS){look=document.createElement('a');look.className='photo-look';look.href='https://www.flickr.com/search/?text='+encodeURIComponent('"'+nm+'"');
         look.target='_blank';look.rel='noopener noreferrer';look.textContent='Look for photos of this ship on Flickr \u2197';}
-      rows.unshift(...[box5,look].filter(Boolean));}
+      // 4.145.0 (Rob ticked "Visit link"): a historic ship's own website, for opening times and tickets
+      let visit=null;const site=typeof d.visit==='string'&&/^https:\/\/[A-Za-z0-9.-]+(\/[^\s"<>]*)?$/.test(d.visit)?d.visit.slice(0,200):'';
+      if(site&&!KIDS){visit=document.createElement('a');visit.className='photo-look visit-link';visit.href=site;visit.target='_blank';visit.rel='noopener noreferrer';
+        visit.textContent='Visit: opening times and tickets \u2197';}
+      rows.unshift(...[box5,visit,look].filter(Boolean));}
     if(e.component==='rail'&&!KIDS){   // 4.141.0 (Rob 11 Dec 2026, ticked "Trains"): Flickr's own search for the first unit's number
       const u=String((Array.isArray(d.rows)?d.rows:[]).find(r=>r&&r.label==='Units')?.value||'').match(/\b\d{5,6}\b/);
       if(u){const look=document.createElement('a');look.className='photo-look';look.href='https://www.flickr.com/search/?text='+encodeURIComponent(u[0]);
@@ -1562,7 +1572,7 @@ function markers(){
       // 4.84.0: height shadow, only touched when the height changes
       const ft=!KIDS&&typeof e.altFt==='number'&&e.altFt>=0?e.altFt:null;
       if(pin.ft!==ft){pin.ft=ft;const a=b.querySelector('.review-art');if(a)planeShadow(a,ft);}}
-    if(e.component==='sea'){const svg=b.querySelector('.ship-art svg'),hd=e.position&&typeof e.position.headingDeg==='number'&&e.variant!=='mark'?e.position.headingDeg:null;   // 4.141.0
+    if(e.component==='sea'){const svg=b.querySelector('.ship-art svg'),hd=e.position&&typeof e.position.headingDeg==='number'&&e.variant!=='mark'&&e.variant!=='historic'?e.position.headingDeg:null;   // 4.141.0
       const rot=hd!=null?'rotate('+Math.round(hd)+'deg)':'';if(svg&&svg.style.transform!==rot)svg.style.transform=rot;}
     if(b.className!==cls)b.className=cls;
     if(pos.hop){b.classList.remove('hop');void b.offsetWidth;b.classList.add('hop');}
@@ -2988,7 +2998,8 @@ async function getComponent(id){
     // Once a new manifest has removed a component, ignore late responses.
     if(state.status[id]==='not_installed'||state.parked[id])return;
     if(f.health==='not_installed'){delete state.frames[id];deselectComponent(id);}
-    else {state.frames[id]=f;liveTitle(id,f);}
+    else {if(id==='sea'&&!HISTORIC_ON&&Array.isArray(f.entities))f.entities=f.entities.filter(e=>e.variant!=='historic');   // 4.145.0
+      state.frames[id]=f;liveTitle(id,f);}
     state.status[id]=f.health;
     if(f.health!=='ready')deselectComponent(id);
     // 4.0.11: a live socket that is still loading this area is asked again soon,
@@ -3075,7 +3086,7 @@ function stationSearch(q){clearTimeout(stationTimer);const ask=++stationAsk;
   if(q.length<2)return;
   stationTimer=setTimeout(async()=>{
     const out=$('target-list');let found=false;
-    for(const [comp,word] of [['busstations','Bus station'],['stations','Station'],...(UNITS_ON?[['rail','Train']]:[])]){   // 4.132.0: find a unit
+    for(const [comp,word] of [['busstations','Bus station'],['stations','Station'],...(UNITS_ON?[['rail','Train']]:[]),...(HISTORIC_ON?[['sea','Historic ship']]:[])]){   // 4.132.0: find a unit; 4.145.0: historic ships
     if(!state.live[comp]||state.parked[comp]||!state.visible[comp])continue;
     try{let d=null;
       for(const v of searchVariants(q)){const r=await fetch('/api/v4/components/'+comp+'/search?q='+encodeURIComponent(v.slice(0,60)));if(!r.ok)break;
@@ -3090,7 +3101,7 @@ function stationSearch(q){clearTimeout(stationTimer);const ask=++stationAsk;
         const type=document.createElement('small');type.textContent=word+(typeof x.badge==='string'?' · '+x.badge:'');b.append(name,type);
         b.onclick=()=>{const live=comp==='rail'?listEntities().find(v=>v.id===x.id):null;   // 4.132.0: the unit's live train
           if(live){gotoPlace(x.lon,x.lat,13,x.label);$('search').value=x.label;selectEntity(live);closeResults();return;}
-          const e={component:comp,id:x.id,label:x.label.slice(0,80),badge:typeof x.badge==='string'?x.badge:null,variant:comp==='stations'?'station':'bus',
+          const e={component:comp,id:x.id,label:x.label.slice(0,80),badge:typeof x.badge==='string'?x.badge:null,variant:comp==='stations'?'station':comp==='sea'?'historic':'bus',
             quality:'observed',observedAt:new Date(serverNow()).toISOString(),position:{lon:x.lon,lat:x.lat,headingDeg:null}};
           gotoPlace(x.lon,x.lat,15,x.label);$('search').value=x.label;selectEntity(e);closeResults();};
         out.insertBefore(b,first);}

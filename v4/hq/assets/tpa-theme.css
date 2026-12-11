@@ -201,7 +201,10 @@ h1 em{color:var(--amber)}
 .ship-art.s-fast path{fill:#f2c230}.ship-art.s-fishing path{fill:#f08a3c}.ship-art.s-tug path{fill:#27b8b8}
 .ship-art.s-pleasure path,.ship-art.s-sailing path{fill:#c063d8}.ship-art.s-service path{fill:#8fa3b8}
 .ship-art.s-rescue path,.ship-art.s-rescue-air path{fill:#ff7a1a}.ship-art.s-military path{fill:#6f7f45}
-.ship-art.s-other path{fill:#a7b0ba}.ship-art.s-mark path:not(.acc){fill:#f7d21e}
+.ship-art.s-other path{fill:#a7b0ba}
+/* 4.145.0: historic ships (never move) - a gold ship on a navy badge */
+.review-pin.sea .ship-art.s-historic circle.bg{fill:#13233a;stroke:#f2c94c;stroke-width:1.6;filter:drop-shadow(0 1px 2px #0009)}
+.review-pin.sea .ship-art.s-historic path{fill:#f2c94c;stroke:#13233a;stroke-width:1.1}.ship-art.s-mark path:not(.acc){fill:#f7d21e}
 .detail-picture.sea{position:relative}
 .detail-picture.sea.pre{padding:0;overflow:hidden;background:#0d1626;aspect-ratio:9/5;height:auto}   /* 4.141.3: the typical photo while the ship's own is looked for */
 .detail-picture.sea.pre img{display:block;width:100%;height:100%;object-fit:cover}

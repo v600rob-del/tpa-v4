@@ -164,6 +164,29 @@ class NameMatch(unittest.TestCase):
             photos.SHIP_LIST.update(old)
 
 
+class Historic(unittest.TestCase):
+    # 4.145.0 (Rob 11 Dec 2026 23:27): historic ships' photos through their Wikidata item
+    def test_historic_photo_through_wikidata(self):
+        c = Commons({'HMS Belfast (ship, 1938)': {'files': [('File:HMS Belfast from Tower Bridge.jpg', None)], 'q': None}},
+                    wd={'Q757178': {'cat': 'HMS Belfast (ship, 1938)'}})
+        with tempfile.TemporaryDirectory() as d:
+            f = photos.ShipFinder(d, fetch=c, start=False, folder_for=lambda m: {'mmsi': m, 'category': '', 'wikidata': 'Q757178',
+                                                                                   'name': 'HMS Belfast', 'historic': True})
+            self.assertEqual(f.key('H757178'), 'H757178')
+            rec = f.find('H757178')
+            self.assertEqual(rec['state'], 'found')
+            self.assertEqual(rec['file'], 'H757178.jpg')
+            self.assertNotIn('probably', rec)
+            self.assertIsNotNone(f.image('H757178.jpg'))
+            self.assertIsNone(f.image('H75717x.jpg'))
+
+    def test_hand_added_folder(self):
+        c = Commons({'Tattershall Castle (ship, 1934)': {'files': [('File:Tattershall Castle.jpg', None)], 'q': None}})
+        with tempfile.TemporaryDirectory() as d:
+            f = photos.ShipFinder(d, fetch=c, start=False, folder_for=lambda m: {'mmsi': m, 'category': 'Tattershall Castle (ship, 1934)',
+                                                                                   'wikidata': '', 'name': 'Tattershall Castle'})
+            self.assertEqual(f.find('H900001')['title'], 'File:Tattershall Castle.jpg')
+
 class ShipList(unittest.TestCase):
     def test_the_london_list_loads(self):
         lst = photos.load_ship_list()
