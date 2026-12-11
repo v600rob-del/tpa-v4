@@ -2073,7 +2073,7 @@ function speedMark(name){if(!(name in SPEED.first))SPEED.first[name]=performance
 // that user experience"): a list that ticks each layer the moment it is really ready on this screen.
 // Never waits longer than needed; the panel for returning visitors gives up after PREP_MAX_MS.
 const PREP_MAX_MS=5000;
-const PREP_ITEMS=[['map','🗺','Map'],['road','≋','Traffic'],['bus','🚌','Buses'],['rail','🚂','Trains'],['air','✈','Planes']];
+const PREP_ITEMS=[['map','🗺','Map'],['road','≋','Traffic'],['bus','🚌','Buses'],['rail','🚂','Trains'],['air','✈','Planes'],['sea','⛴','Ships']];   // 4.147.0: ships
 const prepLists=new Set();
 let layersKnown=false;    // 4.7.1: set once HQ's list of layers (the manifest) has arrived
 function prepWanted(id){
@@ -2123,10 +2123,16 @@ function updatePrep(){
 // Honest: DELAYED when a layer is slow or not answering, TIMETABLE when trains come from the timetable.
 const FLAP_N=14,FLAP_CHARS='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const FLAP_WORDS=Object.freeze({map:['LOADING','ARRIVED'],road:['WARMING UP','GREEN LIGHT'],bus:['AT THE STOP','ALL ABOARD'],
-  rail:['BOARDING','ON TIME'],air:['TAXIING','CLEARED TO FLY']});
+  rail:['BOARDING','ON TIME'],air:['TAXIING','CLEARED TO FLY'],sea:['CASTING OFF','ANCHORS AWEIGH']});   // 4.147.0 (Rob 11 Dec 23:57)
 const FLAP_SLOW_MS=6500;
 const REDUCE_MOTION=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 4.147.0 (Rob 11 Dec 2026 23:57: "The loading screen needs boats, suitably done like the others"): a front-on ship
+// picture in the style of the bus and train ones, for the welcome screen (the menu and the map keep the ships' own drawing)
+const WELCOME_SHIP='/assets/icons/ship.webp';
+function welcomeShip(){const img=el('img','pic-icon menu-pic');img.src=WELCOME_SHIP;img.alt='';img.decoding='async';img.draggable=false;
+  img.addEventListener('error',()=>img.replaceWith(document.createTextNode('⛴')),{once:true});return img;}
 function prepIcon(id){
+  if(id==='sea')return welcomeShip();
   if(MENU_PIC[id])return menuPic(id);   // 4.87.0: the map's own pictures (planes too)
   return (ICON_PATHS[id]||UI_PATHS[id])?ownIcon(id):document.createTextNode(id==='road'?'≋':'');
 }
@@ -3284,7 +3290,8 @@ function welcomeParade(){
   const strip=el('div','welcome-parade');strip.setAttribute('aria-hidden','true');
   (PLANES?['air','air','air','air','air','air']:['air','rail','bus','sea','air','bus']).forEach((c,i)=>{   // 4.96.1: planes page: planes only
     const pin=el('span','parade-pin '+c);pin.style.animationDelay=(-i*2.3)+'s';
-    const art=buildArtwork({component:c,id:'parade',badge:'TPA',position:{headingDeg:c==='air'?90:null}});
+    const art=c==='sea'?el('span','review-art'):buildArtwork({component:c,id:'parade',badge:'TPA',position:{headingDeg:c==='air'?90:null}});
+    if(c==='sea')art.append(welcomeShip());   // 4.147.0: the ship picture, like the bus and train
     art.querySelector('.review-route')?.remove();          // no route number on the parade
     pin.append(art);strip.append(pin);});
   return strip;

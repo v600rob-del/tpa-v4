@@ -2,3 +2,5 @@ TPA map icons (assets/icons/*.webp): front-on bus and train, made by Rob Burnett
 Railway station and bus station icons (trainstation.webp, busstation.webp): made by Rob Burnett (TPA) with ChatGPT image generation, 12 Nov 2026; sized for TPA. Originals: v4/design/icons (private).
 
 Bus stop icon (busstop.webp): made by Rob Burnett (TPA), 12 Nov 2026; sized for TPA. Original: v4/design/icons (private).
+
+Ship picture (ship.webp): a front-on ferry in the style of the bus and train pictures, drawn by Claude for TPA with cairo, 11 Dec 2026 (tools/draw_ship_icon.py); for the welcome screen.
