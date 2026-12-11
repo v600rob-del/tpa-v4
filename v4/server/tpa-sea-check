@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""tpa-sea-check (11 Dec 2026, Rob 16:09 "So we should be good to add boats"): LOOK-ONLY.
+
+Before any ships layer is built: what does Open Waters AIS (https://openwaters.io/ais/) actually give for UK waters?
+  - asks for the ships in 2-degree boxes covering the UK and its coast (a box over 500 ships is split in four)
+  - counts ships by data source (aisstream.io closes on 31 Dec 2026 and has no published reuse terms, so it is counted
+    apart), how fresh their last report is, how many are moving, and what kinds they are
+  - opens the details of a few ships (does it give an IMO number and a destination?) and asks Wikimedia Commons whether
+    a photo is filed under that IMO number (how a ship picture could be found, like the planes' by registration)
+Anonymous access (no key needed for a look). At most about one request a second. Changes nothing; writes nothing.
+About 2 minutes.
+"""
+import json
+import sys
+import time
+from collections import Counter
+from datetime import datetime, timezone
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode, quote
+from urllib.request import Request, urlopen
+
+BASE = 'https://ais.openwaters.io'
+COMMONS = 'https://commons.wikimedia.org/w/api.php'
+UA = 'TPA-live-map/sea-check-1.0 (https://tpalive.co.uk; tpaprojectuk@gmail.com)'
+GAP = 0.7                               # seconds between Open Waters requests (their limit is 120 a minute)
+
+
+def say(text=''):
+    print(text, flush=True)
+
+
+def get(url, timeout=30):
+    req = Request(url, headers={'User-Agent': UA, 'Accept': 'application/json'})
+    with urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read(20_000_000).decode('utf-8'))
+
+
+def age_seconds(seen, now):
+    if seen is None:
+        return None
+    try:
+        if isinstance(seen, (int, float)):
+            return now - (seen / 1000.0 if seen > 1e12 else seen)
+        return now - datetime.fromisoformat(str(seen).replace('Z', '+00:00')).timestamp()
+    except (ValueError, OverflowError):
+        return None
+
+
+def boxes():
+    for lat in range(49, 61, 2):
+        for lon in range(-11, 3, 2):
+            yield (lat, lon, lat + 2, lon + 2)
+
+
+def ask(box):
+    time.sleep(GAP)
+    q = urlencode({'bbox': '%g,%g,%g,%g' % box})
+    return get(f'{BASE}/v1/vessels?{q}')
+
+
+def main():
+    say('TPA ships check (look-only): about 2 minutes. Progress below.')
+    now = time.time()
+    ships, sources, kinds, types = {}, Counter(), Counter(), Counter()
+    full, errors, asked = [], [], 0
+    todo = list(boxes())
+    split = set()
+    data = {}
+    while todo:
+        box = todo.pop(0)
+        asked += 1
+        try:
+            data = ask(box)
+        except HTTPError as e:
+            errors.append(f'{box}: HTTP {e.code}')
+            if e.code in (401, 403):
+                say(f'  Open Waters said HTTP {e.code} to an anonymous look - stopping.')
+                break
+            continue
+        except (URLError, TimeoutError, OSError, ValueError) as e:
+            errors.append(f'{box}: {type(e).__name__}')
+            continue
+        feats = data.get('features') or []
+        if data.get('truncated') or len(feats) >= 500:
+            if box not in split and box[2] - box[0] > 0.5:
+                split.add(box)
+                h = (box[2] - box[0]) / 2
+                w = (box[3] - box[1]) / 2
+                todo[:0] = [(box[0], box[1], box[0] + h, box[1] + w), (box[0], box[1] + w, box[0] + h, box[3]),
+                            (box[0] + h, box[1], box[2], box[1] + w), (box[0] + h, box[1] + w, box[2], box[3])]
+                say(f'  box {box}: over 500 ships, splitting in four')
+                continue
+            full.append(box)
+        for f in feats:
+            p = f.get('properties') or {}
+            m = p.get('mmsi') or f.get('id')
+            if m is None:
+                continue
+            c = (f.get('geometry') or {}).get('coordinates') or [None, None]
+            ships[str(m)] = {'p': p, 'lon': c[0], 'lat': c[1]}
+        if asked % 6 == 0:
+            say(f'  {asked} areas asked, {len(ships)} ships so far')
+    if 'attribution' in (data if isinstance(data, dict) else {}):
+        say('  attribution in answers: ' + json.dumps(data.get('attribution'))[:300])
+
+    ages = Counter()
+    moving = 0
+    for s in ships.values():
+        p = s['p']
+        src = str(p.get('source') or '(none)')
+        sources[src] += 1
+        kinds[str(p.get('kind') or '(none)')] += 1
+        types[str(p.get('type') or '(none)')] += 1
+        a = age_seconds(p.get('seen'), now)
+        bucket = ('under 2 min' if a is not None and a < 120 else 'under 10 min' if a is not None and a < 600 else
+                  'under 30 min' if a is not None and a < 1800 else 'over 30 min (moored/anchored)' if a is not None else 'unknown')
+        ages[bucket] += 1
+        if (p.get('sog') or 0) >= 1:
+            moving += 1
+    not_aisstream = sum(n for k, n in sources.items() if 'aisstream' not in k.lower())
+
+    say('')
+    say('================ COPY FROM HERE ================')
+    say(f'Areas asked: {asked}   errors: {len(errors)}   still over 500 after splitting: {len(full)}')
+    for e in errors[:5]:
+        say('  error ' + e)
+    say(f'Ships around the UK: {len(ships)}   moving (1 knot or more): {moving}')
+    say(f'Ships NOT from aisstream.io (what stays after 31 Dec): {not_aisstream}')
+    say('By source: ' + ', '.join(f'{k} {n}' for k, n in sources.most_common(12)))
+    say('Last report: ' + ', '.join(f'{k} {n}' for k, n in ages.most_common()))
+    say('Kinds: ' + ', '.join(f'{k} {n}' for k, n in kinds.most_common(10)))
+    say('Types: ' + ', '.join(f'{k} {n}' for k, n in types.most_common(15)))
+
+    # a few ships' details, and whether Commons has a photo filed under their IMO number
+    wanted = [m for m, s in ships.items() if s['p'].get('name') and 'aisstream' not in str(s['p'].get('source', '')).lower()]
+    wanted.sort(key=lambda m: -(ships[m]['p'].get('sog') or 0))
+    sample = wanted[:12] or list(ships)[:12]
+    with_imo = with_dest = photos = 0
+    keys_seen = set()
+    say('')
+    say(f'Details of {len(sample)} ships (name, type, IMO, destination, photo on Commons):')
+    for m in sample:
+        time.sleep(GAP)
+        try:
+            d = get(f'{BASE}/v1/vessels/{quote(m)}')
+        except (HTTPError, URLError, TimeoutError, OSError, ValueError) as e:
+            say(f'  {m}: details failed ({type(e).__name__})')
+            continue
+        props = d.get('properties') or {}
+        part = props.get('particulars') or {}
+        keys_seen |= set(part) | set(props)
+        imo = part.get('imo') or props.get('imo')
+        dest = part.get('destination') or props.get('destination')
+        name = props.get('name') or part.get('name') or ships[m]['p'].get('name')
+        typ = props.get('type') or ships[m]['p'].get('type')
+        has_photo = None
+        if imo:
+            with_imo += 1
+            try:
+                time.sleep(0.5)
+                q = urlencode({'action': 'query', 'list': 'categorymembers', 'cmtitle': f'Category:IMO {imo}',
+                               'cmtype': 'file', 'cmlimit': 5, 'format': 'json'})
+                r = get(f'{COMMONS}?{q}')
+                has_photo = len((r.get('query') or {}).get('categorymembers') or []) > 0
+                photos += 1 if has_photo else 0
+            except (HTTPError, URLError, TimeoutError, OSError, ValueError):
+                has_photo = None
+        if dest:
+            with_dest += 1
+        say(f'  {name} | {typ} | IMO {imo or "-"} | to {dest or "-"} | photo {"yes" if has_photo else "no" if has_photo is False else "-"}')
+    say(f'With IMO number: {with_imo} of {len(sample)}   with destination: {with_dest}   with a Commons photo: {photos}')
+    say('Detail fields offered: ' + ', '.join(sorted(keys_seen))[:600])
+    say('================ COPY TO HERE ==================')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(1)
