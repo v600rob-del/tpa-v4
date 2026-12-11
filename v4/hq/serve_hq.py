@@ -62,7 +62,7 @@ def app_page(raw, query, path=''):
     return raw
 
 
-HQ_VERSION = '4.140.0'   # 4.140.0 (Rob 11 Dec 2026 15:01 "tidy up"): the map page's own text says what visitors see (no leftover test wording such as MOCK ICON REVIEW, Beverley, fixture markers) for anything that reads the page without running it; 4.139.0 (Rob 11 Dec 2026 14:58): a plain link to the help guide written into the page, so Google sees it; 4.138.0 (Rob 11 Dec 2026 13:21): buses and trains shown as their pictures alone, no frame, and the Layers menu the same; 4.137.0 (Rob 11 Dec 2026): pictures for the new help guide; 4.136.0 (Rob 10 Dec 2026 13:08): the strip of carriages for everyone, on every train whose length is known; 4.135.0 (Rob 10 Dec 2026 13:01 "yes"): train carriages for everyone, ?units=0 = off; 4.134.0 (Rob 10 Dec 2026 12:39 "thats better"): the new train movement for everyone, ?trains=1 = before; 4.133.0 (Rob 10 Dec 2026 11:30): new train movement on the test address ?trains=2 (rail 1.10.0); 4.132.0: find a unit + carriage strip (preview ?units=1, rail 1.9.0); 4.131.0: train carriages preview (?units=1, rail 1.8.0); 4.130.3: a plane's trail joins it where it is NOW, not where an earlier lap came closest; 4.130.2: a camera clip full screen shows the whole picture (was cut top and bottom); 4.130.1: a camera's picture and clip shown full size in its box, the clip starts at once; 4.130.0: London's traffic cameras (TfL JamCams) as a map layer; 4.129.1: menu and welcome-board pictures no longer shown as negatives on cream; 4.129.0: planes smooth from the first second - each plane's last reports sent on opening (recent=1); 4.128.2: every real aircraft (unknown kind too) on the plane replay; 4.128.1: parked and taxiing planes keep their own heading (no swinging on position wobble), plane icons turn at most 45°/s; 4.128.0: 21 more plane box pictures (Rob 5 Dec), Dakota C47 code drawn as the Dakota shape; 4.127.0: plane replay - planes drawn ~25 s behind live along their real reports (no guessing, spins or reversing; ?planemove=0 = old); 4.126.0: plane icons turn at a flyable rate, never snap; 4.125.0: plane icons turn the short way (no spins past north); 4.124.0: Spotlight and height-coloured full trails for everyone; 4.123.1: trail gaps dashed; 4.123.0: full plane tracks coloured by height (preview ?track=1); 4.122.0: microlights drawn as light aircraft; 4.121.0: ten more plane box pictures (Rob 3 Dec); 4.120.0: no Chinook for other military helicopters, tighter Spotlight ring; 4.119.0: Spotlight preview (?spotlight=1); 4.114.1: bustimes.org credit (site-config only); 4.115.0: real photos open bigger on a click; 4.115.1: no text over small photos; 4.116.0: Flickr search link for a bus; 4.117.0: cream preview ?cream=1; 4.118.0: cream for everyone
+HQ_VERSION = '4.141.0'   # 4.141.0 (Rob 11 Dec 2026 16:09-16:20): ships from the new ships engine on the test address ?ships=1 (TPA_HQ_PREVIEW=sea), ship photos from their own Commons folder, Flickr links for ships and trains; 4.140.0 (Rob 11 Dec 2026 15:01 "tidy up"): the map page's own text says what visitors see (no leftover test wording such as MOCK ICON REVIEW, Beverley, fixture markers) for anything that reads the page without running it; 4.139.0 (Rob 11 Dec 2026 14:58): a plain link to the help guide written into the page, so Google sees it; 4.138.0 (Rob 11 Dec 2026 13:21): buses and trains shown as their pictures alone, no frame, and the Layers menu the same; 4.137.0 (Rob 11 Dec 2026): pictures for the new help guide; 4.136.0 (Rob 10 Dec 2026 13:08): the strip of carriages for everyone, on every train whose length is known; 4.135.0 (Rob 10 Dec 2026 13:01 "yes"): train carriages for everyone, ?units=0 = off; 4.134.0 (Rob 10 Dec 2026 12:39 "thats better"): the new train movement for everyone, ?trains=1 = before; 4.133.0 (Rob 10 Dec 2026 11:30): new train movement on the test address ?trains=2 (rail 1.10.0); 4.132.0: find a unit + carriage strip (preview ?units=1, rail 1.9.0); 4.131.0: train carriages preview (?units=1, rail 1.8.0); 4.130.3: a plane's trail joins it where it is NOW, not where an earlier lap came closest; 4.130.2: a camera clip full screen shows the whole picture (was cut top and bottom); 4.130.1: a camera's picture and clip shown full size in its box, the clip starts at once; 4.130.0: London's traffic cameras (TfL JamCams) as a map layer; 4.129.1: menu and welcome-board pictures no longer shown as negatives on cream; 4.129.0: planes smooth from the first second - each plane's last reports sent on opening (recent=1); 4.128.2: every real aircraft (unknown kind too) on the plane replay; 4.128.1: parked and taxiing planes keep their own heading (no swinging on position wobble), plane icons turn at most 45°/s; 4.128.0: 21 more plane box pictures (Rob 5 Dec), Dakota C47 code drawn as the Dakota shape; 4.127.0: plane replay - planes drawn ~25 s behind live along their real reports (no guessing, spins or reversing; ?planemove=0 = old); 4.126.0: plane icons turn at a flyable rate, never snap; 4.125.0: plane icons turn the short way (no spins past north); 4.124.0: Spotlight and height-coloured full trails for everyone; 4.123.1: trail gaps dashed; 4.123.0: full plane tracks coloured by height (preview ?track=1); 4.122.0: microlights drawn as light aircraft; 4.121.0: ten more plane box pictures (Rob 3 Dec); 4.120.0: no Chinook for other military helicopters, tighter Spotlight ring; 4.119.0: Spotlight preview (?spotlight=1); 4.114.1: bustimes.org credit (site-config only); 4.115.0: real photos open bigger on a click; 4.115.1: no text over small photos; 4.116.0: Flickr search link for a bus; 4.117.0: cream preview ?cream=1; 4.118.0: cream for everyone
 TILES_DIR = os.environ.get('TPA_HQ_TILES_DIR', '').strip()   # 4.56.0: tests only
 # 4.89.0 (Rob 18 Nov 18:17-18:31, "Find Geoff"): one Geoff bus per nation each day, picked from the bus engine's
 # published city files (read only; the bus engine is not asked anything). See geoff.py.
@@ -101,6 +101,11 @@ def plane_type_name(pid):   # 4.108.1: the box's "Aircraft" line for a plane, fr
     return rows.get('Aircraft',''),rows.get('Operator') or rows.get('Airline') or ''
 PLANE_PHOTOS = PHOTOS_MOD.PlaneFinder(os.environ.get('TPA_HQ_PLANE_PHOTO_DIR', '').strip() or (Path(tempfile.gettempdir()) / 'tpa-plane-photos'),
                                       api=_photo_api or PHOTOS_MOD.API, namer=plane_type_name)
+def ship_folder(mmsi):   # 4.141.0: the ship's own Commons folder, as the ships engine has it (never taken from the page)
+    raw,_=engine_get('sea','/photo?'+urlencode({'mmsi':mmsi}),16384,5)
+    return json.loads(raw)
+SHIP_PHOTOS = PHOTOS_MOD.ShipFinder(os.environ.get('TPA_HQ_SHIP_PHOTO_DIR', '').strip() or (Path(tempfile.gettempdir()) / 'tpa-ship-photos'),
+                                    api=_photo_api or PHOTOS_MOD.API, folder_for=ship_folder)
 PLANE_WARM_EVERY = float(os.environ.get('TPA_HQ_PLANE_WARM_EVERY', '') or 300)   # tests only: shorter
 def plane_warm_loop():   # 4.108.1 (Rob 26 Nov 18:11 "pre look up is a good idea"): every 5 min, planes over the UK not yet looked up
     time.sleep(min(45, PLANE_WARM_EVERY))
@@ -158,6 +163,9 @@ CAM_MEDIA = re.compile(r'https://s3-eu-west-1\.amazonaws\.com/jamcams\.tfl\.gov\
 # socket simply reports unavailable/coming soon and serves no data, even if a
 # fixture exists. Unknown names are ignored, never errors.
 PARKED = frozenset(x.strip() for x in os.environ.get('TPA_HQ_PARKED', '').split(',') if x.strip() in COMPONENTS)
+# 4.141.0 (Rob 11 Dec 2026, ships): a layer on a test address only (TPA_HQ_PREVIEW=sea): the manifest lists it as parked
+# ("coming soon") unless the page asks /api/v4/manifest?show=sea (the page does that only on ?ships=1).
+PREVIEW = frozenset(x.strip() for x in os.environ.get('TPA_HQ_PREVIEW', '').split(',') if x.strip() in COMPONENTS) - PARKED
 # 4.0.12: server mode. HQ still listens on 127.0.0.1 only; a local web server
 # (Caddy) in front of it handles HTTPS and the test password. TPA_HQ_PUBLIC_ORIGIN
 # (exactly "https://host.name") lets HQ accept that one forwarded Host from the
@@ -817,6 +825,14 @@ class HQHandler(SimpleHTTPRequestHandler):
             ans=PLANE_PHOTOS.answer((q.get('reg') or [''])[0][:12],(q.get('type') or [''])[0][:80],(q.get('code') or [''])[0][:6],(q.get('op') or [''])[0][:40])
             return self.reply(200,json.dumps(ans,separators=(',',':')).encode('utf8'),'application/json; charset=utf-8',
                               'no-store' if ans['state']=='looking' else 'public, max-age=3600')
+        if path=='/api/v4/shipphoto' and 'sea' in ENGINES:   # 4.141.0: a photo of this ship? (its MMSI number)
+            ans=SHIP_PHOTOS.answer((parse_qs(split.query).get('mmsi') or [''])[0][:9])
+            return self.reply(200,json.dumps(ans,separators=(',',':')).encode('utf8'),'application/json; charset=utf-8',
+                              'no-store' if ans['state']=='looking' else 'public, max-age=3600')
+        if path.startswith('/api/v4/shipphoto/img/'):
+            got=SHIP_PHOTOS.image(path[len('/api/v4/shipphoto/img/'):])
+            if not got:return self.send_error(404)
+            return self.reply(200,got[0],got[1],'public, max-age=86400')
         if path.startswith('/api/v4/planephoto/img/'):
             got=PLANE_PHOTOS.image(path[len('/api/v4/planephoto/img/'):])
             if not got:return self.send_error(404)
@@ -829,8 +845,9 @@ class HQHandler(SimpleHTTPRequestHandler):
             with GEOFF.lock:ans=GEOFF.answer_locked()
             return self.reply(200,json.dumps(ans,separators=(',',':')).encode('utf8'),'application/json; charset=utf-8','public, max-age=60')
         if path=='/api/v4/manifest':
+            shown=set((parse_qs(split.query).get('show') or [''])[0].split(','))   # 4.141.0: a test-address layer asked for
             def entry(i):
-                if i in PARKED:return {'id':i,'status':'unavailable','parked':True}
+                if i in PARKED or (i in PREVIEW and i not in shown):return {'id':i,'status':'unavailable','parked':True}
                 if i in ENGINES:return engine_manifest_entry(i)
                 return {'id':i,'status':'ready' if FIXTURE_DIR and (Path(FIXTURE_DIR)/(i+'.json')).exists() else 'not_installed'}
             return self.json_reply(200,{'hq':HQ_VERSION+('-LIVE-TEST' if ENGINES else '-ICON-REVIEW-MOCK'),'contractVersion':'1.0',
@@ -900,6 +917,10 @@ class HQHandler(SimpleHTTPRequestHandler):
                     if isinstance(d.get('photo'),str) and re.fullmatch(r'[a-z0-9-]{1,30}',d['photo']):
                         body['photo']=d['photo']
                         if isinstance(d.get('photoName'),str):body['photoName']=d['photoName'][:60]
+                    if parts[4]=='sea':   # 4.141.0: the ship's name for a Flickr search link, and whether it has a Commons folder
+                        fl=re.sub(r"[^A-Za-z0-9 .'&-]",'',str(d.get('flickr') or ''))[:40].strip()
+                        if fl:body['flickr']=fl
+                        if d.get('commons')==1:body['commons']=1
                     # 4.95.0 (air 0.11.0): a plane's last 10 minutes, [lon, lat] pairs (the planes page draws it)
                     if isinstance(d.get('trail'),list):
                         # 4.123.0 (air 0.15.0): up to 400 points (30 minutes), and each point's height in feet when known

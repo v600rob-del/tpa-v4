@@ -688,3 +688,116 @@ class PlaneFinder(Finder):
         artist = text((meta.get('Artist') or {}).get('value')) or 'Unknown photographer'
         return {'state': 'found', 'at': time.time(), 'file': f'{k}.{ext}', 'title': title,
                 'credit': artist[:CREDIT_MAX], 'licence': lic, 'page': ii.get('descriptionurl', '')}
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# HQ 4.141.0 - real SHIP photos (Rob 11 Dec 2026 16:10: "I would love the ships to have a picture, like the buses and planes
+# do"). Open Waters' details for a ship name its own Wikimedia Commons folder ("commons_category") when it knows one; the
+# ships engine passes that on (/photo?mmsi=), never the page. Same rules as the planes:
+#   - only files in that ship's own folder (or the one picture Open Waters names), never a text search;
+#   - free licences only, JPEG or PNG, no close-ups or interiors; the newest photo wins;
+#   - kept in our own folder and served from our own address with the photographer's credit.
+# ---------------------------------------------------------------------------------------------------------------------
+SHIP_CLOSE_UP = re.compile(r'interior|cabin|engine ?room|galley|lounge|restaurant|\bbar\b|\bmenu\b|deck ?plan|\bplan\b|'
+                           r'\bmodel\b|wreck|\bbell\b|plaque|figurehead|\blogo\b|close.?up|detail|propeller|\bcrew\b|'
+                           r'captain|ticket|\bsign\b|\bmap\b|bridge ?(?:wing|console|interior)|wheelhouse interior|launch(?:ing)? ceremony', re.I)
+SHIP_FILE = re.compile(r'(?:^|/)(?:File:)?([^/|#?]{3,200}\.(?:jpe?g|png))$', re.I)
+
+
+class ShipFinder(Finder):
+    def __init__(self, folder, folder_for=None, **kw):
+        kw.setdefault('warm_gap', PLANE_WARM_GAP_S)
+        super().__init__(folder, **kw)
+        self.folder_for = folder_for              # mmsi -> {'category', 'image', 'name'} from the ships engine
+
+    @staticmethod
+    def key(mmsi) -> str:
+        m = re.sub(r'\D', '', str(mmsi or ''))
+        return 'S' + m if 7 <= len(m) <= 9 else ''
+
+    def answer(self, mmsi) -> dict:
+        n = self.key(mmsi)
+        if not n:
+            return {'state': 'none'}
+        rec = self.record(n)
+        if rec:
+            keep = FOUND_KEEP_S if rec.get('state') == 'found' else NONE_KEEP_S if rec.get('state') == 'none' else ERROR_KEEP_S
+            if time.time() - float(rec.get('at', 0)) <= keep:
+                return self.public(n, rec)
+        self.enqueue(n)
+        if rec and rec.get('state') == 'found':
+            return self.public(n, rec)
+        return {'state': 'looking'}
+
+    def public(self, n, rec) -> dict:
+        if rec.get('state') != 'found':
+            return {'state': 'none'}
+        return {'state': 'found', 'src': '/api/v4/shipphoto/img/' + rec['file'], 'credit': rec.get('credit', ''),
+                'licence': rec.get('licence', ''), 'page': rec.get('page', ''), 'plate': str(rec.get('name', ''))[:40]}
+
+    def image(self, name: str):
+        if not re.fullmatch(r'S\d{7,9}\.(jpg|png)', name or ''):
+            return None
+        p = self.dir / name
+        if not p.is_file():
+            return None
+        return p.read_bytes(), 'image/png' if name.endswith('.png') else 'image/jpeg'
+
+    def warm(self, regs) -> int:                  # ships are looked up only when a box is opened
+        return 0
+
+    def find(self, n):
+        got = self.folder_for(n[1:]) if self.folder_for else {}
+        got = got if isinstance(got, dict) else {}
+        cat = re.sub(r'^Category:', '', str(got.get('category') or '').strip(), flags=re.I)[:200]
+        name = str(got.get('name') or '')[:40]
+        pages = []
+        if cat and not any(ord(c) < 32 for c in cat):
+            info = self.call(action='query', generator='categorymembers', gcmtitle='Category:' + cat, gcmtype='file',
+                             gcmlimit='50', prop='imageinfo', iiprop='url|extmetadata|timestamp|mime', iiurlwidth=THUMB_W)
+            pages = (info.get('query') or {}).get('pages', [])
+        best = self._pick(pages)
+        if not best:
+            m = SHIP_FILE.search(str(got.get('image') or '').strip())
+            if m:
+                info = self.call(action='query', titles='File:' + m.group(1).replace('_', ' '), prop='imageinfo',
+                                 iiprop='url|extmetadata|timestamp|mime', iiurlwidth=THUMB_W)
+                best = self._pick((info.get('query') or {}).get('pages', []))
+        rec = self._keep(n, best)
+        rec['name'] = name
+        return rec
+
+    def _pick(self, pages):
+        best = []
+        for page in pages:
+            title = page.get('title', '')
+            if SHIP_CLOSE_UP.search(re.sub(r'^File:|\.\w+$', '', title)):
+                continue
+            ii = (page.get('imageinfo') or [{}])[0]
+            meta = ii.get('extmetadata') or {}
+            lic = text((meta.get('LicenseShortName') or {}).get('value'))
+            if not free_plane(lic) or text((meta.get('NonFree') or {}).get('value')).lower() == 'true':
+                continue
+            if ii.get('mime') not in ('image/jpeg', 'image/png') or not ii.get('thumburl'):
+                continue
+            when = text((meta.get('DateTimeOriginal') or {}).get('value'))
+            year = re.search(r'(?:19|20)\d\d', when) or re.search(r'(?:19|20)\d\d', title) or re.search(r'(?:19|20)\d\d', ii.get('timestamp', ''))
+            best.append((year.group(0) if year else '0000', ii.get('timestamp', ''), title, ii, meta, lic))
+        return best
+
+    def _keep(self, n, best):
+        if not best:
+            return {'state': 'none', 'at': time.time()}
+        best.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        _, _, title, ii, meta, lic = best[0]
+        raw = self.fetch(ii['thumburl'], MAX_BYTES)
+        ext = 'png' if raw[:8] == b'\x89PNG\r\n\x1a\n' else 'jpg' if raw[:3] == b'\xff\xd8\xff' else ''
+        if not ext:
+            return {'state': 'none', 'at': time.time()}
+        self.dir.mkdir(parents=True, exist_ok=True)
+        tmp = self.dir / f'{n}.{ext}.tmp'
+        tmp.write_bytes(raw)
+        tmp.replace(self.dir / f'{n}.{ext}')
+        artist = text((meta.get('Artist') or {}).get('value')) or 'Unknown photographer'
+        return {'state': 'found', 'at': time.time(), 'file': f'{n}.{ext}', 'title': title,
+                'credit': artist[:CREDIT_MAX], 'licence': lic, 'page': ii.get('descriptionurl', '')}

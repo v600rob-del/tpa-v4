@@ -113,8 +113,8 @@
     },
     {
       "layer": "Ships",
-      "text": "Coming soon.",
-      "url": "",
+      "text": "Ship positions and details from Open Waters AIS, which passes on ships heard by AISHub contributors and by its own volunteer receivers. Contains information from the Open Waters AIS volunteer database (ODbL 1.0). Data: AISHub contributors (aishub.net). Only ships near the UK coast and in UK ports are shown.",
+      "url": "https://openwaters.io/ais/",
       "status": "Coming soon"
     },
     {
