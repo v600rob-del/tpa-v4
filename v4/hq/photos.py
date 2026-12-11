@@ -812,7 +812,10 @@ class ShipFinder(Finder):
     def public(self, n, rec) -> dict:
         if rec.get('state') != 'found':
             return {'state': 'none'}
-        out = {'state': 'found', 'src': '/api/v4/shipphoto/img/' + rec['file'], 'credit': rec.get('credit', ''),
+        # 4.145.2: the address changes when the photo does (browsers keep a photo a day: HMS Belfast's first, a sky crop,
+        # would have stayed after it was picked again)
+        out = {'state': 'found', 'src': '/api/v4/shipphoto/img/' + rec['file'] + ('?v=' + str(int(float(rec.get('at', 0)))) if not n.startswith('T_') else ''),
+               'credit': rec.get('credit', ''),
                'licence': rec.get('licence', ''), 'page': rec.get('page', ''), 'plate': str(rec.get('name', ''))[:40]}
         if rec.get('probably'):                   # 4.144.0: found by its name, with a sense check
             out['like'] = 'Probably this boat: ' + str(rec['probably'])[:70]
