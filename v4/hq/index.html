@@ -37,48 +37,48 @@
 <body>
 <div class="app">
   <aside class="sidebar" id="sidebar">
-    <button type="button" class="control-button sidebar-close" id="sidebar-close" aria-label="Close the layers menu">✕ CLOSE</button>
+    <button type="button" class="control-button sidebar-close" id="sidebar-close" aria-label="Close the layers menu">✕ Close</button>
     <div class="brand">
       <div class="brand-mark" aria-hidden="true"><span class="rings"></span><span class="brand-plane">✈</span></div>
-      <div><p class="eyebrow">TRAINS · PLANES · AUTOMOBILES · (AND BOATS)</p><h1>TPA <em>HQ</em></h1><p class="subheading">Your world, moving.</p><p class="copyright-top">© 2026 Rob Burnett</p></div>
+      <div><p class="eyebrow">Trains, planes, automobiles (and boats)</p><h1>TPA <em></em></h1><p class="subheading">Live UK trains, buses and planes on one map</p><p class="copyright-top">© 2026 Rob Burnett</p></div>
     </div>
-    <div class="onair"><span class="pulse"></span><strong>MOCK ICON REVIEW · NOT LIVE</strong><span id="localclock">—</span></div>
+    <div class="onair"><span class="pulse"></span><strong>Live data</strong><span id="localclock">—</span></div>
     <section class="panel search-panel">   <!-- 4.70.0 (tester 17 Nov 19:11): above the layers, always in view -->
-      <div class="section-title"><h2>FIND A TARGET</h2><span class="micro">ON MAP</span></div>
-      <div class="search-wrap"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Place, station, bus station, flight, train, bus…" aria-label="Find a place or target" autocomplete="off"/></div>
+      <div class="section-title"><h2>Find a place</h2><span class="micro"></span></div>
+      <div class="search-wrap"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Place, station, bus station, flight, train, bus…" aria-label="Find a place" autocomplete="off"/></div>
       <div class="target-list" id="target-list"></div>
     </section>
-    <section class="panel layers-panel folded" aria-label="Tracking layers">
-      <div class="section-title fold-title"><h2><button type="button" id="layers-fold" class="fold-button" aria-expanded="false" aria-controls="layers-body">TRACKING LAYERS <span class="fold-arrow" aria-hidden="true">▾</span></button></h2><span class="micro">SHOW / HIDE</span></div>
+    <section class="panel layers-panel folded" aria-label="Layers">
+      <div class="section-title fold-title"><h2><button type="button" id="layers-fold" class="fold-button" aria-expanded="false" aria-controls="layers-body">Layers <span class="fold-arrow" aria-hidden="true">▾</span></button></h2><span class="micro">Show or hide</span></div>
       <div id="layers-body" class="fold-body">
-      <label class="layer-toggle" for="air-toggle" data-component="air"><span class="layer-icon aircraft">✈</span><span class="layer-copy"><strong>Aircraft</strong><small id="air-source-status">Not installed · connection ready</small></span><input type="checkbox" id="air-toggle" checked/><span class="switch"></span></label>
+      <label class="layer-toggle" for="air-toggle" data-component="air"><span class="layer-icon aircraft">✈</span><span class="layer-copy"><strong>Aircraft</strong><small id="air-source-status">Loading…</small></span><input type="checkbox" id="air-toggle" checked/><span class="switch"></span></label>
       <div class="air-filter" role="group" aria-label="Which aircraft to show"><button type="button" data-air="all" aria-pressed="true">All</button><button type="button" data-air="normal" aria-pressed="false">Non-military</button><button type="button" data-air="military" aria-pressed="false">Military</button><button type="button" data-air="services" aria-pressed="false">Emergency</button></div>
-      <label class="layer-toggle" for="sea-toggle" data-component="sea"><span class="layer-icon shipping">⛴</span><span class="layer-copy"><strong>Vessels</strong><small id="sea-source-status">Not installed · connection ready</small></span><input type="checkbox" id="sea-toggle" checked/><span class="switch"></span></label>
-      <label class="layer-toggle" for="rail-toggle" data-component="rail"><span class="layer-icon rail">🚂</span><span class="layer-copy"><strong>Trains</strong><small id="rail-source-status">Not installed · connection ready</small></span><input type="checkbox" id="rail-toggle" checked/><span class="switch"></span></label>
-      <label class="layer-toggle" for="stations-toggle" data-component="stations"><span class="layer-icon stations">🚉</span><span class="layer-copy"><strong>Stations</strong><small id="stations-source-status">Not installed · connection ready</small></span><input type="checkbox" id="stations-toggle" checked/><span class="switch"></span></label>
-      <label class="layer-toggle" for="bus-toggle" data-component="bus"><span class="layer-icon buses">🚌</span><span class="layer-copy"><strong>Buses</strong><small id="bus-source-status">Not installed · connection ready</small></span><input type="checkbox" id="bus-toggle" checked/><span class="switch"></span></label>
-      <label class="layer-toggle" for="busstations-toggle" data-component="busstations"><span class="layer-icon busstations">🚍</span><span class="layer-copy"><strong>Bus stations</strong><small id="busstations-source-status">Not installed · connection ready</small></span><input type="checkbox" id="busstations-toggle" checked/><span class="switch"></span></label>
-      <label class="layer-toggle" for="stops-toggle" data-component="stops"><span class="layer-icon stops">🚏</span><span class="layer-copy"><strong>Bus stops</strong><small id="stops-source-status">Not installed · connection ready</small></span><input type="checkbox" id="stops-toggle"/><span class="switch"></span></label>
-      <label class="layer-toggle" for="cameras-toggle" data-component="cameras"><span class="layer-icon cameras">📷</span><span class="layer-copy"><strong>Traffic cameras</strong><small id="cameras-source-status">Not installed · connection ready</small></span><input type="checkbox" id="cameras-toggle" checked/><span class="switch"></span></label>
-      <label class="layer-toggle" for="road-toggle" data-component="road"><span class="layer-icon traffic">≋</span><span class="layer-copy"><strong>Road traffic</strong><small id="road-source-status">Not installed · connection ready</small></span><input type="checkbox" id="road-toggle" checked/><span class="switch"></span></label>
+      <label class="layer-toggle" for="sea-toggle" data-component="sea"><span class="layer-icon shipping">⛴</span><span class="layer-copy"><strong>Vessels</strong><small id="sea-source-status">Loading…</small></span><input type="checkbox" id="sea-toggle" checked/><span class="switch"></span></label>
+      <label class="layer-toggle" for="rail-toggle" data-component="rail"><span class="layer-icon rail">🚂</span><span class="layer-copy"><strong>Trains</strong><small id="rail-source-status">Loading…</small></span><input type="checkbox" id="rail-toggle" checked/><span class="switch"></span></label>
+      <label class="layer-toggle" for="stations-toggle" data-component="stations"><span class="layer-icon stations">🚉</span><span class="layer-copy"><strong>Stations</strong><small id="stations-source-status">Loading…</small></span><input type="checkbox" id="stations-toggle" checked/><span class="switch"></span></label>
+      <label class="layer-toggle" for="bus-toggle" data-component="bus"><span class="layer-icon buses">🚌</span><span class="layer-copy"><strong>Buses</strong><small id="bus-source-status">Loading…</small></span><input type="checkbox" id="bus-toggle" checked/><span class="switch"></span></label>
+      <label class="layer-toggle" for="busstations-toggle" data-component="busstations"><span class="layer-icon busstations">🚍</span><span class="layer-copy"><strong>Bus stations</strong><small id="busstations-source-status">Loading…</small></span><input type="checkbox" id="busstations-toggle" checked/><span class="switch"></span></label>
+      <label class="layer-toggle" for="stops-toggle" data-component="stops"><span class="layer-icon stops">🚏</span><span class="layer-copy"><strong>Bus stops</strong><small id="stops-source-status">Loading…</small></span><input type="checkbox" id="stops-toggle"/><span class="switch"></span></label>
+      <label class="layer-toggle" for="cameras-toggle" data-component="cameras"><span class="layer-icon cameras">📷</span><span class="layer-copy"><strong>Traffic cameras</strong><small id="cameras-source-status">Loading…</small></span><input type="checkbox" id="cameras-toggle" checked/><span class="switch"></span></label>
+      <label class="layer-toggle" for="road-toggle" data-component="road"><span class="layer-icon traffic">≋</span><span class="layer-copy"><strong>Road traffic</strong><small id="road-source-status">Loading…</small></span><input type="checkbox" id="road-toggle" checked/><span class="switch"></span></label>
       </div>
     </section>
     <section class="panel stats-panel" aria-label="Current map counts">
-      <div class="section-title"><h2>MOCK MARKERS IN VIEW</h2><span class="micro">FICTIONAL DATA</span></div>
+      <div class="section-title"><h2>In view now</h2><span class="micro"></span></div>
       <div class="stats-grid">
-        <div><span class="stat-num" id="air-count">—</span><span class="stat-label">AIRCRAFT</span></div>
-        <div><span class="stat-num" id="sea-count">—</span><span class="stat-label">VESSELS</span></div>
-        <div><span class="stat-num" id="rail-count">—</span><span class="stat-label">TRAINS</span></div>
-        <div><span class="stat-num" id="bus-count">—</span><span class="stat-label">BUSES</span></div>
-      </div><p class="panel-note">Fixture markers ONLY. No genuine vehicle reports or live traffic.</p>
+        <div><span class="stat-num" id="air-count">—</span><span class="stat-label">Aircraft</span></div>
+        <div><span class="stat-num" id="sea-count">—</span><span class="stat-label">Vessels</span></div>
+        <div><span class="stat-num" id="rail-count">—</span><span class="stat-label">Trains</span></div>
+        <div><span class="stat-num" id="bus-count">—</span><span class="stat-label">Buses</span></div>
+      </div><p class="panel-note">Live layers show real reported positions.</p>
     </section>
     <!-- 4.139.0 (Rob 11 Dec 2026): a plain link to the help guide in the page itself, so search engines see it (the menu's
          About panel takes this same link in; before, it was only made by the script, and Google found no link to /help) -->
     <a class="tpa-link-button" id="help-link" href="/help" target="_blank" rel="noopener">How to use TPA</a>
-    <footer class="sidebar-footer"><span class="little-dot"></span> BEVERLEY · EAST YORKSHIRE <span class="separator">/</span> ICON ARTWORK REVIEW <span class="separator">/</span> MOCK ONLY</footer>
+    <footer class="sidebar-footer"><span class="little-dot"></span> tpalive.co.uk</footer>
   </aside>
   <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
-  <main class="map-section" aria-label="TPA HQ map area">
+  <main class="map-section" aria-label="TPA map">
     <button type="button" class="menu-tab" id="menu-tab" aria-controls="sidebar" aria-expanded="true" aria-label="Hide the layers menu" title="Hide the menu">◀</button>
     <div class="map-slot" id="map" role="application" aria-label="Interactive geographic UK basemap">
       <div id="vector-map" class="vector-map" aria-label="OpenFreeMap interactive vector streets"></div>
@@ -87,23 +87,23 @@
       <div id="map-selection" class="map-selection hidden" aria-live="polite"></div>
     </div>
     <div class="topbar">
-      <div class="crumb"><span class="hq-label">HQ</span><span class="dot-green"></span><span>STANDARD PAGE</span><span class="chevron">›</span><strong id="map-place">BEVERLEY, EAST YORKSHIRE</strong></div>
-      <div class="top-actions"><button type="button" class="control-button mobile-menu" id="menu-button" aria-controls="sidebar" aria-expanded="false">☰ <span>LAYERS</span></button><button type="button" class="control-button home-button" id="home-button">⌂ <span>HOME: BEVERLEY</span></button></div>
+      <div class="crumb"><span class="hq-label"></span><span class="dot-green"></span><span></span><span class="chevron">›</span><strong id="map-place">United Kingdom</strong></div>
+      <div class="top-actions"><button type="button" class="control-button mobile-menu" id="menu-button" aria-controls="sidebar" aria-expanded="false">☰ <span>Layers</span></button><button type="button" class="control-button home-button" id="home-button">⌂ <span>Home: UK</span></button></div>
     </div>
-    <div class="mock-banner" role="status">MOCK ICON REVIEW · FICTIONAL STATIC POSITIONS · NO LIVE DATA</div>
+    <div class="mock-banner" role="status"></div>
     <div class="map-chips" aria-label="Component statuses">
-      <div class="glass-chip" id="air-chip"><span class="chip-dot cyan"></span>AIR: <strong>EMPTY</strong></div>
-      <div class="glass-chip" id="sea-chip"><span class="chip-dot orange"></span>SEA: <strong>EMPTY</strong></div>
-      <div class="glass-chip" id="rail-chip"><span class="chip-dot purple"></span>RAIL: <strong>EMPTY</strong></div>
-      <div class="glass-chip" id="bus-chip"><span class="chip-dot green"></span>BUS: <strong>EMPTY</strong></div>
-      <div class="glass-chip" id="cameras-chip"><span class="chip-dot teal"></span>CAMERAS: <strong>EMPTY</strong></div>
-      <div class="glass-chip" id="road-chip"><span class="chip-dot teal"></span>ROAD: <strong>EMPTY</strong></div>
-      <div class="glass-chip" id="stations-chip"><span class="chip-dot purple"></span>STATIONS: <strong>EMPTY</strong></div>
-      <div class="glass-chip" id="stops-chip"><span class="chip-dot green"></span>STOPS: <strong>EMPTY</strong></div>
-      <div class="glass-chip" id="busstations-chip"><span class="chip-dot green"></span>BUS STATIONS: <strong>EMPTY</strong></div>
+      <div class="glass-chip" id="air-chip"><span class="chip-dot cyan"></span>Air: <strong>—</strong></div>
+      <div class="glass-chip" id="sea-chip"><span class="chip-dot orange"></span>Sea: <strong>—</strong></div>
+      <div class="glass-chip" id="rail-chip"><span class="chip-dot purple"></span>Rail: <strong>—</strong></div>
+      <div class="glass-chip" id="bus-chip"><span class="chip-dot green"></span>Bus: <strong>—</strong></div>
+      <div class="glass-chip" id="cameras-chip"><span class="chip-dot teal"></span>Cameras: <strong>—</strong></div>
+      <div class="glass-chip" id="road-chip"><span class="chip-dot teal"></span>Road: <strong>—</strong></div>
+      <div class="glass-chip" id="stations-chip"><span class="chip-dot purple"></span>Stations: <strong>—</strong></div>
+      <div class="glass-chip" id="stops-chip"><span class="chip-dot green"></span>Stops: <strong>—</strong></div>
+      <div class="glass-chip" id="busstations-chip"><span class="chip-dot green"></span>Bus stations: <strong>—</strong></div>
     </div>
     <div class="map-controls" aria-label="Map controls"><button type="button" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button><button type="button" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button></div>
-    <div class="map-bottom"><div class="preview-stamp">HQ 4.55.0 · TEST VERSION</div><button id="credit-toggle" class="credit-toggle" type="button" aria-expanded="false" aria-controls="map-credit" aria-label="Map and data credits" title="Map and data credits">©</button><div id="map-credit" class="map-credit">© OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors</div><div id="zoom-level">ZOOM 11</div></div>
+    <div class="map-bottom"><div class="preview-stamp"></div><button id="credit-toggle" class="credit-toggle" type="button" aria-expanded="false" aria-controls="map-credit" aria-label="Map and data credits" title="Map and data credits">©</button><div id="map-credit" class="map-credit">© OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors</div><div id="zoom-level"></div></div>
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   </main>
 </div>
