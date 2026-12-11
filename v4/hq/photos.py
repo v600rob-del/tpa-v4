@@ -701,6 +701,25 @@ class PlaneFinder(Finder):
 SHIP_CLOSE_UP = re.compile(r'interior|cabin|engine ?room|galley|lounge|restaurant|\bbar\b|\bmenu\b|deck ?plan|\bplan\b|'
                            r'\bmodel\b|wreck|\bbell\b|plaque|figurehead|\blogo\b|close.?up|detail|propeller|\bcrew\b|'
                            r'captain|ticket|\bsign\b|\bmap\b|bridge ?(?:wing|console|interior)|wheelhouse interior|launch(?:ing)? ceremony', re.I)
+# 4.141.2 (Rob 11 Dec 2026 16:54-17:00: "we need better pictures of the vessels" - "Real typical-ship photos";
+# "I would like photographs of the boats wherever possible"): when a ship has no photo of its own, a free Commons photo of a
+# typical ship of its type, chosen by hand (each checked: free licence, clear side-on view), labelled "Not this ship".
+SHIP_TYPICAL = {
+    'cargo': ('File:2017-09-25 01 NUKA ARCTICA - IMO 9100231 - Sikuki Nuuk, Greenland.jpg', 'a typical cargo ship'),
+    'tanker': ('File:Stenheim (IMO 9261114) B.jpg', 'a typical tanker'),
+    'passenger': ('File:2022-04-29 WSDOT ferry, MV SALISH - IMO 9618329 - Coupeville WA USA.jpg', 'a typical ferry'),
+    'fast': ('File:Red Jet 1 leaving Town Quay.jpg', 'a typical high-speed craft'),
+    'fishing': ('File:Gulls over a fishing trawler, Sète 01.jpg', 'a typical fishing boat'),
+    'tug': ('File:2019-08-13 02 LEYNIR - IMO 9126388.jpg', 'a typical tug'),
+    'pleasure': ('File:Triplete, Zadar (P1080748).jpg', 'a typical pleasure boat'),
+    'sailing': ('File:Sailing on Lake Constance, (1X7A9987).jpg', 'a typical sailing boat'),
+    'service': ('File:2023-05-22 01 UK Pilot Boat DOVORIAN - MMSI 235037385 04.jpg', 'a typical pilot boat'),
+    'rescue': ('File:Weymouth Lifeboat 17-32 Ernest and Mabel crossing Weymouth Bay.jpg', 'a typical lifeboat'),
+    'military': ('File:F79 at Drakes island P sound.jpg', 'a typical warship'),
+    'other': ('File:Daiwan Wisdom (IMO 9427134).jpg', 'a typical ship'),
+    'mark': ('File:Waltershofer Hafen, Buoy, WPAhoi, Hamburg (P1080505).jpg', 'a typical navigation buoy'),
+    'rescue-air': ('File:G-CIJX AgustaWestland AW139 English Channel 2016.jpg', 'a typical rescue helicopter'),
+}
 SHIP_FILE = re.compile(r'(?:^|/)(?:File:)?([^/|#?]{3,200}\.(?:jpe?g|png))$', re.I)
 
 
@@ -715,28 +734,47 @@ class ShipFinder(Finder):
         m = re.sub(r'\D', '', str(mmsi or ''))
         return 'S' + m if 7 <= len(m) <= 9 else ''
 
-    def answer(self, mmsi) -> dict:
+    def fresh(self, rec) -> bool:
+        keep = FOUND_KEEP_S if rec.get('state') == 'found' else NONE_KEEP_S if rec.get('state') == 'none' else ERROR_KEEP_S
+        return time.time() - float(rec.get('at', 0)) <= keep
+
+    def answer(self, mmsi, kind='') -> dict:
+        """The ship's own photo; when it has none (or no number), the typical photo of its type (4.141.2)."""
         n = self.key(mmsi)
-        if not n:
-            return {'state': 'none'}
-        rec = self.record(n)
-        if rec:
-            keep = FOUND_KEEP_S if rec.get('state') == 'found' else NONE_KEEP_S if rec.get('state') == 'none' else ERROR_KEEP_S
-            if time.time() - float(rec.get('at', 0)) <= keep:
-                return self.public(n, rec)
-        self.enqueue(n)
+        rec = self.record(n) if n else None
         if rec and rec.get('state') == 'found':
+            if not self.fresh(rec):
+                self.enqueue(n)                          # an old photo is still shown while it is looked up again
             return self.public(n, rec)
-        return {'state': 'looking'}
+        if n and not (rec and self.fresh(rec)):
+            self.enqueue(n)
+            return {'state': 'looking'}
+        return self.typical(kind)
+
+    def typical(self, kind) -> dict:
+        kind = str(kind or '')
+        if kind not in SHIP_TYPICAL:
+            return {'state': 'none'}
+        t = 'T_' + kind
+        rec = self.record(t)
+        if rec and rec.get('state') == 'found':
+            return self.public(t, rec)
+        if not (rec and self.fresh(rec)):
+            self.enqueue(t)
+            return {'state': 'looking'}
+        return {'state': 'none'}
 
     def public(self, n, rec) -> dict:
         if rec.get('state') != 'found':
             return {'state': 'none'}
-        return {'state': 'found', 'src': '/api/v4/shipphoto/img/' + rec['file'], 'credit': rec.get('credit', ''),
-                'licence': rec.get('licence', ''), 'page': rec.get('page', ''), 'plate': str(rec.get('name', ''))[:40]}
+        out = {'state': 'found', 'src': '/api/v4/shipphoto/img/' + rec['file'], 'credit': rec.get('credit', ''),
+               'licence': rec.get('licence', ''), 'page': rec.get('page', ''), 'plate': str(rec.get('name', ''))[:40]}
+        if n.startswith('T_'):
+            out['like'] = 'Not this ship: ' + SHIP_TYPICAL[n[2:]][1]
+        return out
 
     def image(self, name: str):
-        if not re.fullmatch(r'S\d{7,9}\.(jpg|png)', name or ''):
+        if not re.fullmatch(r'(S\d{7,9}|T_[a-z-]{3,12})\.(jpg|png)', name or ''):
             return None
         p = self.dir / name
         if not p.is_file():
@@ -746,16 +784,38 @@ class ShipFinder(Finder):
     def warm(self, regs) -> int:                  # ships are looked up only when a box is opened
         return 0
 
+    def files_in(self, cat):
+        info = self.call(action='query', generator='categorymembers', gcmtitle='Category:' + cat, gcmtype='file',
+                         gcmlimit='50', prop='imageinfo', iiprop='url|extmetadata|timestamp|mime', iiurlwidth=THUMB_W)
+        return (info.get('query') or {}).get('pages', [])
+
     def find(self, n):
+        if n.startswith('T_'):                    # 4.141.2: a typical ship of a type, from the hand-picked file
+            title, words = SHIP_TYPICAL[n[2:]]
+            info = self.call(action='query', titles=title, prop='imageinfo', iiprop='url|extmetadata|timestamp|mime', iiurlwidth=THUMB_W)
+            rec = self._keep(n, self._pick((info.get('query') or {}).get('pages', []), close_ups=False))
+            rec['name'] = words
+            return rec
         got = self.folder_for(n[1:]) if self.folder_for else {}
         got = got if isinstance(got, dict) else {}
         cat = re.sub(r'^Category:', '', str(got.get('category') or '').strip(), flags=re.I)[:200]
         name = str(got.get('name') or '')[:40]
         pages = []
         if cat and not any(ord(c) < 32 for c in cat):
-            info = self.call(action='query', generator='categorymembers', gcmtitle='Category:' + cat, gcmtype='file',
-                             gcmlimit='50', prop='imageinfo', iiprop='url|extmetadata|timestamp|mime', iiurlwidth=THUMB_W)
-            pages = (info.get('query') or {}).get('pages', [])
+            pages = self.files_in(cat)
+        imo = re.sub(r'\D', '', str(got.get('imo') or ''))
+        if not self._pick(pages) and len(imo) == 7:
+            # 4.141.2: Commons files most ships in a folder named after the ship, inside a folder named after its IMO number
+            # (measured 11 Dec: all 5 ships tried had one). A renamed ship can have several: the one with today's name first.
+            subs = self.call(action='query', list='categorymembers', cmtitle=f'Category:IMO {imo}', cmtype='subcat', cmlimit='20')
+            folders = [c.get('title', '')[9:] for c in (subs.get('query') or {}).get('categorymembers', []) if c.get('title', '').startswith('Category:')]
+            plain = re.sub(r'[^a-z0-9]', '', name.lower())
+            folders.sort(key=lambda t: 0 if plain and re.sub(r'[^a-z0-9]', '', t.lower().split('(')[0]) == plain else 1)
+            pages = self.files_in(f'IMO {imo}')
+            for f in folders[:3]:
+                pages = pages + self.files_in(f)
+                if self._pick(pages):
+                    break
         best = self._pick(pages)
         if not best:
             m = SHIP_FILE.search(str(got.get('image') or '').strip())
@@ -767,11 +827,11 @@ class ShipFinder(Finder):
         rec['name'] = name
         return rec
 
-    def _pick(self, pages):
+    def _pick(self, pages, close_ups=True):
         best = []
         for page in pages:
             title = page.get('title', '')
-            if SHIP_CLOSE_UP.search(re.sub(r'^File:|\.\w+$', '', title)):
+            if close_ups and SHIP_CLOSE_UP.search(re.sub(r'^File:|\.\w+$', '', title)):
                 continue
             ii = (page.get('imageinfo') or [{}])[0]
             meta = ii.get('extmetadata') or {}

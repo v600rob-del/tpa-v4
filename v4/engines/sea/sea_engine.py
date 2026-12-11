@@ -38,7 +38,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.1.1'   # 0.1.1 (live look 11 Dec 16:46): the ETA ships send (month-day hours:minutes) said properly; a past ETA not shown
+ENGINE_VERSION = '0.1.2'   # 0.1.2 (Rob 11 Dec 16:54-17:00): HQ's photo finder also gets the IMO number (Commons files ships under it); 0.1.1 (live look 11 Dec 16:46): the ETA ships send (month-day hours:minutes) said properly; a past ETA not shown
 COMPONENT = 'sea'
 CONTRACT = '1.0'
 ATTRIBUTION = ('Ships: Open Waters AIS (openwaters.io/ais) - contains information from the Open Waters AIS volunteer '
@@ -606,7 +606,8 @@ def photo_folder(mmsi: str) -> dict:
     img = clean(info.get('image'), 300)
     with LOCK:
         x = STATE['ships'].get(mmsi)
-    return {'mmsi': mmsi, 'category': cat, 'image': img, 'name': x['name'] if x else ''}
+    imo = re.sub(r'\D', '', str(info.get('imo') or ''))
+    return {'mmsi': mmsi, 'category': cat, 'image': img, 'imo': imo if len(imo) == 7 else '', 'name': x['name'] if x else ''}
 
 
 class Handler(BaseHTTPRequestHandler):

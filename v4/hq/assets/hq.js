@@ -174,7 +174,7 @@ function realPhoto(box3,a,reg,what){
   img.title=credit.textContent+'. Click to see it bigger.';
   // 4.108.2 (Rob 26 Nov 18:21 "yes a"): a photo of ANOTHER plane like it always says so, on the picture
   if(typeof a.like==='string'&&a.like){const t=document.createElement('span');t.className='pic-tag like-tag';const full=a.like.slice(0,90);
-    t.dataset.full=full;t.title=full;t.textContent=(full.split(':')[0]||full).slice(0,30);box3.append(t);img.alt='Photo of another aircraft like '+(a.plate||reg);}}if(LOOK2)document.documentElement.classList.add('look2');
+    t.dataset.full=full;t.title=full;t.textContent=(full.split(':')[0]||full).slice(0,30);box3.append(t);img.alt=what==='ship'?'Photo of '+(a.plate||'another ship'):'Photo of another aircraft like '+(a.plate||reg);}}if(LOOK2)document.documentElement.classList.add('look2');
 if(KIDS){document.documentElement.classList.add('kids-view');}
 if(PLANES){document.documentElement.classList.add('planes-view');}
 if(USER_VIEW){document.documentElement.classList.add('user-view');document.title=KIDS?'TPA Kids':PLANES?'TPA Planes · Live UK aircraft on a map':'TPA · Live UK trains, buses and planes on one map';
@@ -845,6 +845,8 @@ async function loadDetails(e,box){
     if(e.component==='sea'){   // 4.141.0
       const v=typeof d.picture==='string'&&Object.hasOwn(SHIP_WORDS,d.picture)?d.picture:'other',pair=SHIP_PICS[v];
       const box5=document.createElement('div');box5.className='detail-picture sea photo s-'+v;   // 4.141.1: the light panel, like the bus and train pictures
+      // 4.141.2: marks and rescue aircraft (no side-on drawing) start with their map shape, until the photo arrives
+      const plain=!pair?'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 0 112 32"><path d="'+(v==='mark'?SHIP_MARK:ICON_PATHS.air[0])+'" fill="'+(v==='mark'?'#f7d21e':'#ff7a1a')+'" stroke="#22303f" stroke-width="1.2"/></svg>':'';
       const tag=document.createElement('span');tag.className='pic-tag';tag.textContent=SHIP_WORDS[v];
       if(pair){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 100 26');svg.setAttribute('aria-hidden','true');
         const SHADE={cargo:'#3fae5c',tanker:'#e0483e',passenger:'#3b7be6',fast:'#f2c230',fishing:'#f08a3c',tug:'#27b8b8',pleasure:'#c063d8',
@@ -855,14 +857,15 @@ async function loadDetails(e,box){
         const img=document.createElement('img');img.alt='Drawing of a '+SHIP_WORDS[v].toLowerCase();   // stands in until a photo is found
         img.src='data:image/svg+xml,'+encodeURIComponent(new XMLSerializer().serializeToString(svg).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '));
         img.className='ship-drawing';box5.append(tag,img);}
+      else{const img=document.createElement('img');img.alt=SHIP_WORDS[v];img.className='ship-drawing';img.src='data:image/svg+xml,'+encodeURIComponent(plain);box5.append(tag,img);}
       const mmsi=String(e.id||'').replace(/^sea:/,'');
-      if(SHIP_PHOTOS_ON&&d.commons===1&&/^\d{7,9}$/.test(mmsi)&&pair){const open=()=>box.isConnected&&!!state.selected&&state.selected.id===e.id;
-        const key='s:'+mmsi,ans=PHOTO_ANS.get(key),url='/api/v4/shipphoto?mmsi='+mmsi,show=a=>{const live=box.querySelector('.detail-picture.sea');if(live&&open())realPhoto(live,a,mmsi,'ship');};
+      if(SHIP_PHOTOS_ON&&/^\d{7,9}$/.test(mmsi)){const open=()=>box.isConnected&&!!state.selected&&state.selected.id===e.id;   // 4.141.2: every ship (its own photo, or a typical one)
+        const key='s:'+mmsi,ans=PHOTO_ANS.get(key),url='/api/v4/shipphoto?mmsi='+mmsi+'&kind='+encodeURIComponent(v),show=a=>{const live=box.querySelector('.detail-picture.sea');if(live&&open())realPhoto(live,a,mmsi,'ship');};
         if(ans&&ans.state==='found')realPhoto(box5,ans,mmsi,'ship');else if(!ans){PHOTO_ANS.set(key,{state:'looking'});askPhoto(mmsi,0,show,open,url,key);}}
       let look=null;const nm=typeof d.flickr==='string'?d.flickr.trim().slice(0,40):'';
       if(nm&&!KIDS){look=document.createElement('a');look.className='photo-look';look.href='https://www.flickr.com/search/?text='+encodeURIComponent('"'+nm+'"');
         look.target='_blank';look.rel='noopener noreferrer';look.textContent='Look for photos of this ship on Flickr \u2197';}
-      rows.unshift(...[pair?box5:null,look].filter(Boolean));}
+      rows.unshift(...[box5,look].filter(Boolean));}
     if(e.component==='rail'&&!KIDS){   // 4.141.0 (Rob 11 Dec 2026, ticked "Trains"): Flickr's own search for the first unit's number
       const u=String((Array.isArray(d.rows)?d.rows:[]).find(r=>r&&r.label==='Units')?.value||'').match(/\b\d{5,6}\b/);
       if(u){const look=document.createElement('a');look.className='photo-look';look.href='https://www.flickr.com/search/?text='+encodeURIComponent(u[0]);
