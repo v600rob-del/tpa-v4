@@ -3515,7 +3515,9 @@ async function loadSiteConfig(){
   // 4.74.0 (launch, Rob 18 Nov 2026 01:24-01:26): the plain-English privacy page
   const privacyLink=KIDS?null:el('a','tpa-link-button','Privacy');if(privacyLink){privacyLink.href='/privacy';privacyLink.target='_blank';privacyLink.rel='noopener';privacyLink.id='privacy-link';}
   // 4.75.0 (tidy-up after launch, Rob 18 Nov 01:50): the help guide and the suggestions box
-  const helpLink=KIDS?null:el('a','tpa-link-button','How to use TPA');if(helpLink){helpLink.href='/help';helpLink.target='_blank';helpLink.rel='noopener';helpLink.id='help-link';}
+  // 4.139.0: the page now has this link written in (for search engines); take it in, or make it if missing
+  const helpLink=KIDS?null:($('help-link')||el('a','tpa-link-button','How to use TPA'));if(helpLink){helpLink.href='/help';helpLink.target='_blank';helpLink.rel='noopener';helpLink.id='help-link';}
+  if(KIDS)$('help-link')?.remove();
   const suggest=KIDS?null:buildSuggest();
   const suggestBtn=suggest?el('button','tpa-link-button','Got an idea? Tell us'):null;
   if(suggestBtn){suggestBtn.type='button';suggestBtn.id='suggest-button';suggestBtn.onclick=()=>{suggest.dispatchEvent(new Event('tpa-open'));openDialog(suggest);};}
