@@ -844,7 +844,7 @@ async function loadDetails(e,box){
           if(ph)realPhoto(box4,ph,q.reg,'aircraft');}}}
     if(e.component==='sea'){   // 4.141.0
       const v=typeof d.picture==='string'&&Object.hasOwn(SHIP_WORDS,d.picture)?d.picture:'other',pair=SHIP_PICS[v];
-      const box5=document.createElement('div');box5.className='detail-picture sea wide s-'+v+(pair?'':' mark');
+      const box5=document.createElement('div');box5.className='detail-picture sea photo s-'+v;   // 4.141.1: the light panel, like the bus and train pictures
       const tag=document.createElement('span');tag.className='pic-tag';tag.textContent=SHIP_WORDS[v];
       if(pair){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 100 26');svg.setAttribute('aria-hidden','true');
         const SHADE={cargo:'#3fae5c',tanker:'#e0483e',passenger:'#3b7be6',fast:'#f2c230',fishing:'#f08a3c',tug:'#27b8b8',pleasure:'#c063d8',

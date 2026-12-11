@@ -38,7 +38,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.1.0'
+ENGINE_VERSION = '0.1.1'   # 0.1.1 (live look 11 Dec 16:46): the ETA ships send (month-day hours:minutes) said properly; a past ETA not shown
 COMPONENT = 'sea'
 CONTRACT = '1.0'
 ATTRIBUTION = ('Ships: Open Waters AIS (openwaters.io/ais) - contains information from the Open Waters AIS volunteer '
@@ -487,12 +487,27 @@ def nice_dest(v) -> str:
     return s
 
 
-def nice_eta(v) -> str:
-    t = when(v) if not isinstance(v, str) or re.match(r'^\d{4}-\d\d-\d\d', v.strip()) else None
-    if t is None:
-        return clean(v, 30)
-    d = datetime.fromtimestamp(t, timezone.utc)
-    return d.strftime('%a %d %b, %H:%M') + ' UTC'
+def nice_eta(v, now=None) -> str:
+    """The ETA the crew typed. Ships send it as month-day hours:minutes in UTC, with no year ("12-09 11:00"): the year that
+    puts it nearest to now is used. An ETA more than 12 hours ago is left out (an old one, never updated)."""
+    now = time.time() if now is None else now
+    t = None
+    if isinstance(v, str) and re.fullmatch(r'\s*\d\d-\d\d[ T]\d\d:\d\d\s*', v):
+        mo, dy, hh, mi = (int(x) for x in re.findall(r'\d\d', v))
+        if 1 <= mo <= 12 and 1 <= dy <= 31 and hh <= 23 and mi <= 59:
+            y = datetime.fromtimestamp(now, timezone.utc).year
+            cands = []
+            for yr in (y - 1, y, y + 1):
+                try:
+                    cands.append(datetime(yr, mo, dy, hh, mi, tzinfo=timezone.utc).timestamp())
+                except ValueError:
+                    pass
+            t = min(cands, key=lambda c: abs(c - now)) if cands else None
+    elif not isinstance(v, str) or re.match(r'^\d{4}-\d\d-\d\d', v.strip()):
+        t = when(v)
+    if t is None or t < now - 12 * 3600:
+        return ''
+    return datetime.fromtimestamp(t, timezone.utc).strftime('%a %-d %b, %H:%M') + ' UTC'
 
 
 def fetch_details(mmsi: str):

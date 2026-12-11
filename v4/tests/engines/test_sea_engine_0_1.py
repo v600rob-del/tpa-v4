@@ -187,5 +187,16 @@ class SeaEngine(unittest.TestCase):
         self.assertEqual(len(self.fake.asked), asked)                  # kept: Open Waters not asked again within the hour
 
 
+class SeaEta(unittest.TestCase):
+    def test_eta_as_ships_send_it(self):
+        e = load({'TPA_SEA_TEST_URL': 'http://127.0.0.1:9', 'TPA_SEA_KEY': 'x'})
+        now = datetime(2026, 12, 11, 16, 45, tzinfo=timezone.utc).timestamp()
+        self.assertEqual(e.nice_eta('12-12 14:00', now), 'Sat 12 Dec, 14:00 UTC')
+        self.assertEqual(e.nice_eta('01-03 06:30', now), 'Sun 3 Jan, 06:30 UTC')      # next year, the nearest one
+        self.assertEqual(e.nice_eta('12-09 11:00', now), '')                          # two days ago: an old ETA, left out
+        self.assertEqual(e.nice_eta('2026-12-12T14:00:00Z', now), 'Sat 12 Dec, 14:00 UTC')
+        self.assertEqual(e.nice_eta('00-00 24:60', now), '')
+
+
 if __name__ == '__main__':
     unittest.main()
