@@ -242,7 +242,7 @@ class Units(unittest.TestCase):
         self.assertEqual(more['Set 2 carriages'], '57234 DMS')
         self.assertEqual(more['Livery code'], 'AT, NP')
         self.assertEqual(more['Diagram'], 'LS123')
-        self.assertEqual(more['Recorded faults'], '1 · Toilet out of use')
+        self.assertEqual(more['Recorded faults'], '1')                      # 1.11.2: the count only, never the typed note
         self.assertIn("allocation", more['Formation from'])
         self.assertNotIn('Unit', ' '.join(main))                                   # unit numbers not ticked
 
@@ -261,7 +261,7 @@ class Units(unittest.TestCase):
         c.save_history(self.day)
         saved = json.loads((c.HISTORY_DIR / f'{self.day}.json').read_text())
         self.assertEqual(saved, {'C12345': ['1D23', 3, ['156', '150/2'], ['156406', '150234']]})
-        self.assertEqual(sorted(x.name for x in c.SAMPLE_DIR.iterdir()), ['joined-sets-1.xml', 'several-legs-1.xml'])
+        self.assertFalse(c.SAMPLE_DIR.exists())                       # 1.11.2: no raw messages saved any more
         c.remember(message(self.day, self.now, status='3'), self.now)
         c.tidy(self.day)
         self.assertIsNone(c.find_unit('150234'))
@@ -354,7 +354,7 @@ class Units(unittest.TestCase):
         c.remember(message(self.day, self.now), self.now)
         later = {r['label']: r['value'] for r in c.rows_for('C12345', self.day, self.now + 3600)}
         self.assertEqual((later['Carriages'], later['Seats']), ('2', '138'))       # the 150 has come off
-        self.assertEqual(later['Recorded faults'], '1 · Toilet out of use')         # a fault belongs to the carriage, still on it
+        self.assertEqual(later['Recorded faults'], '1')         # a fault belongs to the carriage, still on it (1.11.2: count only)
         self.assertEqual(c.rows_for('C99999', self.day, self.now), [])
         self.assertEqual(c.rows_for('', self.day, self.now), [])
 
@@ -385,13 +385,29 @@ class Units(unittest.TestCase):
         self.assertEqual(c.STATUS['unreadableWhy'], {'empty': 1, 'not-xml': 1, 'defines-entities': 1, 'short-train-id': 1})
         self.assertEqual(c.STATUS['otherMessages'], 1)
 
-    def test_examples_are_kept_per_reason(self):
+    def test_no_raw_messages_or_fault_notes_kept(self):
+        # 1.11.2 (Rob 11 Dec 2026, Rail Data Marketplace notice of possible PII in this feed): reasons still counted,
+        # but no raw message is written; old examples are deleted; stored fault notes are blanked, counts kept
         c = self.consist()
         c.SAMPLE_DIR = Path(self.tmp.name) / 'samples'
         for _ in range(7):
             c.remember(b'not xml', self.now)
-        names = sorted(x.name for x in c.SAMPLE_DIR.iterdir())
-        self.assertEqual(names, [f'not-xml-{n}.xml' for n in range(1, 6)])
+        self.assertFalse(c.SAMPLE_DIR.exists())
+        self.assertEqual(c.STATUS['unreadableWhy'].get('not-xml'), 7)
+        c.SAMPLE_DIR.mkdir(parents=True)
+        (c.SAMPLE_DIR / 'not-xml-1.xml').write_bytes(b'old example')
+        c.forget_samples()
+        self.assertFalse(c.SAMPLE_DIR.exists())
+        c.remember(message(self.day, self.now), self.now)
+        self.assertNotIn('Toilet', ''.join(c.STORE.values()))
+        key = next(iter(c.STORE))
+        info = json.loads(c.STORE[key])
+        info['f'] = {u: [2, 'A name typed by staff'] for u in (info.get('f') or {'X1': 0})}
+        c.STORE[key] = json.dumps(info)
+        self.assertEqual(c.blank_fault_notes(), 1)
+        self.assertNotIn('A name typed by staff', ''.join(c.STORE.values()))
+        self.assertTrue(all(v[0] == 2 for v in json.loads(c.STORE[key])['f'].values()))
+        self.assertEqual(c.blank_fault_notes(), 0)
 
     def test_message_with_no_units_clears_the_train(self):
         # 1.8.2: like the live type-9002 message for 2R72 on 9 Dec 2026 - the train named, no Allocation at all

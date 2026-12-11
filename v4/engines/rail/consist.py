@@ -15,6 +15,11 @@ file on the server, so a restart carries on from there and a long gap is caught 
 Rob's choices (9 Dec 2026, tick boxes): in the box straight away: number of carriages, total seats, top speed.
 Behind "More details": carriage by carriage, livery code, diagram number, recorded faults. (Unit numbers not ticked.)
 
+1.11.2 (Rob 11 Dec 2026 15:54, after the Rail Data Marketplace notice "Inclusion of potential PII" for this feed's
+archive): the train company's typed fault notes are no longer kept or shown - only HOW MANY faults are recorded; no
+raw example messages are saved any more (the old ones are deleted when the engine starts); fault notes already
+stored are blanked on start.
+
 Login: TPA_RDM_CONSIST_USER / TPA_RDM_CONSIST_PASSWORD (typed in with sudo tpa-setup); never logged or returned.
 Without them this file does nothing at all.
 """
@@ -25,6 +30,7 @@ import io
 import json
 import os
 import re
+import shutil
 import socket
 import ssl
 import struct
@@ -644,7 +650,7 @@ def parse(value: bytes):
                 cars.append([vid[:12], plain, seats, speed, '' if livery.upper() == 'ZZ' else livery, 1 if power else 0])
                 found = [_text(d, 'DefectDescription') for d in _kids(veh, 'Defect')]
                 if found and vid:
-                    faults[vid[:12]] = [len(found), next((f for f in found if f), '')[:70]]
+                    faults[vid[:12]] = [len(found), '']      # 1.11.2: the count only, never the typed note (possible PII)
             if _text(a, 'Reversed').upper() == 'Y':
                 cars.reverse()
             allocs.append([uk_time(_text(a, 'AllocationOriginDateTime')), uk_time(_text(a, 'AllocationDestinationDateTime')),
@@ -708,16 +714,32 @@ def remember(value: bytes, now: float) -> None:
 
 
 def keep_sample(why: str, value: bytes) -> None:
-    """1.8.1: keep the first few examples of each reason on the server (open data, no logins in them)."""
-    if SAMPLE_DIR is None:
-        return
-    try:
-        SAMPLE_DIR.mkdir(parents=True, exist_ok=True)
-        have = len(list(SAMPLE_DIR.glob(why + '-*.xml')))
-        if have < SAMPLES_PER_REASON:
-            (SAMPLE_DIR / f'{why}-{have + 1}.xml').write_bytes((value or b'')[:40000])
-    except OSError:
-        pass
+    """1.8.1: kept the first few examples of each reason on the server. 1.11.2 (Rob 11 Dec 2026, the Marketplace's
+    possible-PII notice): raw messages are never saved any more; the reasons are still counted (STATUS)."""
+    return
+
+
+def forget_samples() -> None:
+    """1.11.2: delete the raw example messages saved by earlier versions (Rob 11 Dec 2026: "Delete the raw samples")."""
+    if SAMPLE_DIR is not None:
+        shutil.rmtree(SAMPLE_DIR, ignore_errors=True)
+
+
+def blank_fault_notes() -> int:
+    """1.11.2: fault notes stored by earlier versions are blanked (the counts stay). Returns how many trains changed."""
+    changed = 0
+    with LOCK:
+        for k, v in list(STORE.items()):
+            try:
+                info = json.loads(v)
+            except ValueError:
+                continue
+            f = info.get('f') if isinstance(info, dict) else None
+            if isinstance(f, dict) and any(isinstance(x, list) and len(x) > 1 and x[1] for x in f.values()):
+                info['f'] = {u: [x[0] if isinstance(x, list) and x else 0, ''] for u, x in f.items()}
+                STORE[k] = json.dumps(info, separators=(',', ':'))
+                changed += 1
+    return changed
 
 
 def _allocs(info: dict) -> list:
@@ -940,8 +962,7 @@ def rows_for(uid: str, day: str, now: float, place=None) -> list:
     mine = [faults[c[0]] for c in cars if c[0] in faults]
     if mine:
         total = sum(f[0] for f in mine)
-        said = '; '.join(dict.fromkeys(f[1] for f in mine if f[1]))
-        add('Recorded faults', f'{total}' + (f' · {said}' if said else ''), True)
+        add('Recorded faults', f'{total}', True)     # 1.11.2: how many only, never the typed note
     add('Formation from', "The train company's allocation (can change on the day)", True)
     return rows
 
@@ -1077,6 +1098,9 @@ def loop(data_dir: Path, today) -> None:
     SAMPLE_DIR = data_dir / 'train-units-samples'
     HISTORY_DIR = data_dir / 'train-units-history'
     restore(path)
+    forget_samples()                       # 1.11.2
+    if blank_fault_notes():                # 1.11.2: and write the file again straight away without them
+        save(path, force=True)
     tidy(today())
     wait = 30
     while True:
