@@ -210,4 +210,4 @@ h1 em{color:var(--amber)}
 .detail-picture.sea.pre img{display:block;width:100%;height:100%;object-fit:cover}
 .detail-picture.sea.pre.waiting{background:radial-gradient(ellipse at 50% 35%,#ffffff 0,#eef2f7 60%,#dfe5ed 100%)}
 .detail-picture.sea.real{padding:0;overflow:hidden;background:#0d1626;aspect-ratio:9/5;height:auto}
-.detail-picture.sea.real img{object-fit:cover;mix-blend-mode:normal;filter:none;opacity:1}
+.detail-picture.sea.real img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 50%;mix-blend-mode:normal;filter:none;opacity:1}   /* 4.147.3: a tall photo shows its middle, not its top (HMS Belfast: sky) */
