@@ -849,7 +849,10 @@ async function loadDetails(e,box){
       img.addEventListener('error',()=>{box5.classList.add('waiting');tag.textContent='Finding a photo\u2026';img.removeAttribute('src');},{once:true});
       box5.append(tag,img);
       const mmsi=String(e.id||'').replace(/^sea:/,'');
-      if(SHIP_PHOTOS_ON&&/^(\d{7,9}|H\d{1,10})$/.test(mmsi)){   // 4.145.0: H... = a historic shipconst open=()=>box.isConnected&&!!state.selected&&state.selected.id===e.id;   // 4.141.2: every ship (its own photo, or a typical one)
+      if(SHIP_PHOTOS_ON&&/^(\d{7,9}|H\d{1,10})$/.test(mmsi)){   // 4.145.0: H... = a historic ship
+        // 4.147.2 (Rob 12 Dec 00:05 "when i click on a vessel i get a blank window"): 4.145.0's note above had swallowed this
+        // line, so open() below was the browser's own window.open - a blank tab with every ship's box
+        const open=()=>box.isConnected&&!!state.selected&&state.selected.id===e.id;   // 4.141.2: every ship (its own photo, or a typical one)
         const key='s:'+mmsi,ans=PHOTO_ANS.get(key),url='/api/v4/shipphoto?mmsi='+mmsi+'&kind='+encodeURIComponent(v),show=a=>{const live=box.querySelector('.detail-picture.sea');if(live&&open())realPhoto(live,a,mmsi,'ship');};
         if(ans&&ans.state==='found')realPhoto(box5,ans,mmsi,'ship');else if(!ans){PHOTO_ANS.set(key,{state:'looking'});askPhoto(mmsi,0,show,open,url,key);}}
       let look=null;const nm=typeof d.flickr==='string'?d.flickr.trim().slice(0,40):'';
