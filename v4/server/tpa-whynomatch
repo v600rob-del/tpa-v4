@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""tpa-whynomatch - LOOK-ONLY: why buses in one area show "Its timetable could not be matched".
+
+Rob 15 Dec 2026 17:45: "it was the ones around Beverley showing 'its timetable could not be matched', I was wondering
+why". A bus is linked to its timetable journey by the stop its journey started at and its departure time, both sent
+with each live report (timetable.Timetable.match). For every bus in the area that is not linked, this says which part
+fails:
+  - no start stop or time sent with the report
+  - the start stop is not in the timetable at all
+  - journeys do start at that stop, but none at that time that day (the nearest ones of the same route number are listed)
+  - several journeys fit, and nothing the bus sends tells them apart
+Like tpa-matchcheck it changes nothing: the timetable is opened read-only, the engine's last saved reports are only
+read, nothing is written, the live engine is not asked anything.
+
+  sudo nice -n 10 python3 -B tpa-whynomatch [minLat minLon maxLat maxLon] [company code, e.g. EYMS]
+  default: around Beverley (53.80 -0.50 53.88 -0.35), every company
+"""
+import importlib.util
+import json
+import os
+import sys
+import time
+from collections import Counter
+from datetime import datetime, timedelta
+
+sys.dont_write_bytecode = True
+TIMETABLE_PY = '/opt/tpa/layers/bus/v4/engines/bus/timetable.py'
+DATA = '/var/lib/tpa/bus'
+
+
+def hhmm(s):
+    s = int(s or 0)
+    return f'{s // 3600 % 24:02d}:{s % 3600 // 60:02d}'
+
+
+def main(argv):
+    box = [float(x) for x in argv[1:5]] if len(argv) >= 5 else [53.80, -0.50, 53.88, -0.35]
+    noc_only = (argv[5] if len(argv) >= 6 else '').upper()
+    spec = importlib.util.spec_from_file_location('tpa_timetable_look', TIMETABLE_PY)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    tt = m.Timetable(os.path.join(DATA, 'timetable.sqlite'))
+    with open(os.path.join(DATA, 'buses-last-reports.json'), encoding='utf-8') as f:
+        saved = json.load(f)
+    s, w, n, e = box
+    buses = []
+    for v in saved.get('vehicles') or []:
+        try:
+            lat, lon = float(v['lat']), float(v['lon'])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if s <= lat <= n and w <= lon <= e and (not noc_only or v['key'].split(':', 1)[0].upper() == noc_only):
+            buses.append(v)
+    with tt.lock:
+        built = tt.db.execute("SELECT value FROM meta WHERE key='builtAt'").fetchone()
+    print('=== COPY BACK START ===')
+    print(f"tpa-whynomatch {time.strftime('%d %b %H:%M')}: {len(buses)} buses in {box}{' of ' + noc_only if noc_only else ''}; "
+          f"reports {round(time.time() - saved.get('savedAt', time.time()))} s old; timetable built "
+          f"{time.strftime('%d %b %H:%M', time.gmtime(int(json.loads(built[0])))) if built else '?'}")
+    count, lines = Counter(), []
+    for v in buses:
+        noc = v['key'].split(':', 1)[0]
+        route, origin, dep = v.get('route', ''), v.get('origin', ''), v.get('dep', '')
+        head = f"{v['key'][:26]:26} route {route or '?':5} from {origin or '?':13} at {str(dep)[11:16] or '?'}"
+        if not (origin and dep):
+            count['no start stop or time sent'] += 1
+            lines.append(head + '  -> no start stop or time sent')
+            continue
+        got = tt.match(origin, dep, route, v.get('dest', ''), noc, v.get('jref', ''))
+        if len(got) == 1:
+            count['linked'] += 1
+            continue
+        if len(got) > 1:
+            count['several fit'] += 1
+            lines.append(head + f'  -> {len(got)} journeys fit, nothing tells them apart')
+            continue
+        with tt.lock:
+            stop = tt.db.execute('SELECT stop_id FROM stops WHERE stop_id=?', (origin,)).fetchone()
+            starts = tt.db.execute('SELECT COUNT(*) FROM trip_ends WHERE first_stop=?', (origin,)).fetchone()[0]
+        if not stop:
+            count['start stop not in the timetable'] += 1
+            lines.append(head + '  -> start stop not in the timetable at all')
+            continue
+        if not starts:
+            count['no journey starts at that stop'] += 1
+            lines.append(head + '  -> the stop is known, but no timetabled journey starts there')
+            continue
+        when = m.service_day_and_seconds(dep)
+        near = []
+        if when:
+            date, secs = when
+            with tt.lock:
+                rows = tt.db.execute('SELECT t.service_id, r.short_name, a.noc, e.first_dep FROM trip_ends e JOIN trips t ON t.trip_id=e.trip_id '
+                                     'LEFT JOIN routes r ON r.route_id=t.route_id LEFT JOIN agency a ON a.agency_id=r.agency_id '
+                                     'WHERE e.first_stop=? AND e.first_dep BETWEEN ? AND ?', (origin, secs - 5400, secs + 5400)).fetchall()
+            for sid, short, tnoc, fd in rows:
+                runs = tt.runs_on(sid, date)
+                if (short or '').lower() == route.lower():
+                    near.append((abs(fd - secs), hhmm(fd), runs))
+            near.sort()
+        if not near:
+            count['no journey of that route from that stop within 90 min'] += 1
+            lines.append(head + '  -> no journey of that route number starts there within 90 min')
+        elif not any(r for _, _, r in near):
+            count['journeys there, but not timetabled to run today'] += 1
+            lines.append(head + '  -> nearest same-route journeys ' + ', '.join(t for _, t, _ in near[:3]) + ' - none listed to run today')
+        else:
+            count['journeys there today, but not at that time'] += 1
+            lines.append(head + '  -> same route today at ' + ', '.join(t + ('' if r else ' (not today)') for _, t, r in near[:3]))
+    for k, c in count.most_common():
+        print(f'{k}: {c}')
+    print('-- not linked, one line each:')
+    for line in lines[:40]:
+        print('  ' + line)
+    print('=== COPY BACK END ===')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))
