@@ -41,7 +41,8 @@ from urllib.request import Request, urlopen
 
 import traffic_scotland as TS   # 0.6.0
 
-ENGINE_VERSION = '0.6.1'   # 0.6.1 (Rob 18 Dec 23:07 "text formatting is a bit pants"): Park and Ride boxes tidied (no long address or cut words), "south by south-east";
+ENGINE_VERSION = '0.7.0'   # 0.7.0 (Rob 18 Dec 23:11 "happy to add for all"): Traffic Scotland for everyone (scotland=0 = without);
+# 0.6.1 0.6.1 (Rob 18 Dec 23:07 "text formatting is a bit pants"): Park and Ride boxes tidied (no long address or cut words), "south by south-east";
 # 0.6.0 (Rob 18 Dec 2026): Traffic Scotland - bridges, snow gates, road weather, Park and Ride,
 #   gritting routes, police travel warnings, Scottish camera signs (traffic_scotland.py); test address ?scotland=1 until Rob says
 COMPONENT = 'road'
@@ -650,9 +651,10 @@ def parse_view(query: str):
     return (s, w, n, e) if ok else None
 
 
-def scot_flag(query: str) -> bool:
-    """0.6.0: the page on the test address asks with scotland=1 (Traffic Scotland items) until they are for everyone."""
-    return re.search(r'(?:^|&)scotland=1(?:&|$)', query or '') is not None
+def scot_flag(query: str):
+    """0.6.0: scotland=1 asks for Traffic Scotland's items; 0.7.0: scotland=0 asks without them; None: not said."""
+    m = re.search(r'(?:^|&)scotland=([01])(?:&|$)', query or '')
+    return None if not m else m.group(1) == '1'
 
 
 def when_text(stamp: str) -> str:

@@ -86,7 +86,8 @@ const STRIP_ON=UNITS_ON;
 const SHIPS_PREVIEW=!KIDS&&new URLSearchParams(location.search).get('ships')==='1';
 // 4.148.0 (Rob 18 Dec 2026, Traffic Scotland): on the test address ?scotland=1 the Road traffic layer adds Scotland's bridges,
 // snow gates, road weather, Park and Ride, gritting routes and police travel warnings, and Scottish camera signs show
-const SCOT_ON=!KIDS&&new URLSearchParams(location.search).get('scotland')==='1';
+// 4.149.0 (Rob 18 Dec 2026 23:11 "happy to add for all"): for everyone; ?scotland=0 = the map without them
+const SCOT_ON=new URLSearchParams(location.search).get('scotland')!=='0';
 // 4.145.0 (Rob 11 Dec 2026 23:27): historic ships on the test address ?historic=1; 4.146.0 (Rob 23:52 "happy"): for
 // everyone (?historic=0 = without them)
 const HISTORIC_ON=!KIDS&&new URLSearchParams(location.search).get('historic')!=='0';
@@ -3039,7 +3040,7 @@ async function getComponent(id){
     if(id==='bus'&&BUS_TILES.on){try{raw=await busTileFrame();BUS_TILES.used=true;}catch(_){raw=null;BUS_TILES.used=false;}}
     // 4.65.0: trains the same way (rail 1.6.0); the old per-visitor answer stays as the way back (?railtiles=0, or files missing/old)
     if(id==='rail'&&RAIL_TILES.on){try{raw=await railTileFrame();RAIL_TILES.used=true;}catch(_){raw=null;RAIL_TILES.used=false;}}
-    const f=checkFrame(id,raw||await requestBounded(`/api/v4/components/${id}/snapshot?${viewQuery(id==='air'&&follow&&follow.comp==='air'?FOLLOW_AIR_DEG:0,id==='air'&&!WORLD_PLANES?AIR_UK_BOX:null)}${id==='air'&&WORLD_PLANES?'&world=1':''}${id==='air'&&PLANE_REPLAY&&Date.now()-airFramedAt>30000?'&recent=1':''}${SCOT_ON&&(id==='road'||id==='cameras')?'&scotland=1':''}`,1200000,6000));   // 4.85.0, 4.129.0, 4.148.0
+    const f=checkFrame(id,raw||await requestBounded(`/api/v4/components/${id}/snapshot?${viewQuery(id==='air'&&follow&&follow.comp==='air'?FOLLOW_AIR_DEG:0,id==='air'&&!WORLD_PLANES?AIR_UK_BOX:null)}${id==='air'&&WORLD_PLANES?'&world=1':''}${id==='air'&&PLANE_REPLAY&&Date.now()-airFramedAt>30000?'&recent=1':''}${id==='road'||id==='cameras'?'&scotland='+(SCOT_ON?1:0):''}`,1200000,6000));   // 4.85.0, 4.129.0, 4.148.0
     {const a=SPEED.ask[id]||(SPEED.ask[id]={n:0,sum:0,last:0});a.last=performance.now()-asked;a.n++;a.sum+=a.last;if(f.entities.length){speedMark(id+' shown');hasItems[id]=true;}}
     if(seq<(seqDone[id]||0))return;
     seqDone[id]=seq;

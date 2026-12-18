@@ -57,13 +57,18 @@ class RoadScotland(unittest.TestCase):
         with urlopen(f'http://127.0.0.1:{cls.port}{path}', timeout=10) as r:
             return json.loads(r.read())
 
-    def test_nothing_new_for_normal_visitors_yet(self):
+    def test_for_everyone_and_scotland_0_is_without(self):
+        # 0.7.0 (Rob 23:11 "happy to add for all"): a page that doesn't say gets Scotland; scotland=0 is without it
         f = self.get('/snapshot?' + EDINBURGH)
+        self.assertIn('road:tsb-8', [e['id'] for e in f['entities']])
+        self.assertIn('Traffic Scotland', f['attribution'])
+        f = self.get('/snapshot?' + EDINBURGH + '&scotland=0')
         self.assertFalse([e for e in f['entities'] if e['id'].startswith('road:ts')])
         self.assertNotIn('lines', f)
         self.assertNotIn('Traffic Scotland', f['attribution'])
-        c = self.get('/cameras/snapshot?west=-3.5&south=55.9&east=-3.4&north=56.0')
+        c = self.get('/cameras/snapshot?west=-3.5&south=55.9&east=-3.4&north=56.0&scotland=0')
         self.assertEqual(c['entities'], [])
+        self.assertEqual(len(self.get('/cameras/snapshot?west=-3.5&south=55.9&east=-3.4&north=56.0')['entities']), 1)
 
     def test_bridges_gates_weather_parkride_on_the_test_address(self):
         f = self.get('/snapshot?' + EDINBURGH + '&scotland=1')

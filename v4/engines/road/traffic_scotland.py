@@ -36,8 +36,9 @@ if not BASE.endswith('/'):
 CLIENT_ID = (os.environ.get('TPA_TS_CLIENT_ID') or '').strip().strip('"')
 CLIENT_KEY = (os.environ.get('TPA_TS_CLIENT_KEY') or '').strip().strip('"')
 ON = bool(CLIENT_ID and CLIENT_KEY)
-# Shown to everyone only once Rob says so (TPA_TS_FOR_ALL=1); until then only on the test address (?scotland=1)
-FOR_ALL = os.environ.get('TPA_TS_FOR_ALL', '0').strip() == '1'
+# 0.7.0 (Rob 18 Dec 2026 23:11 "happy to add for all"): shown to everyone; a page may still ask without (scotland=0).
+# TPA_TS_FOR_ALL=0 puts it back on the test address only (?scotland=1).
+FOR_ALL = os.environ.get('TPA_TS_FOR_ALL', '1').strip() != '0'
 TEST = BASE.startswith('http://127.')
 ATTRIBUTION = 'Scottish roads: Traffic Scotland (Transport Scotland)'
 SCOTLAND = (54.6, -8.7, 61.0, -0.6)     # south, west, north, east (a little generous)
@@ -57,8 +58,9 @@ STATE = {'requests': 0, 'lastError': '', 'lastSuccessAt': 0.0, 'consecutiveError
 WAKE = threading.Event()
 
 
-def wanted(flag: bool) -> bool:
-    return ON and (FOR_ALL or flag)
+def wanted(flag) -> bool:
+    """flag: True (the page asked with scotland=1), False (scotland=0: without Scotland), None (not said)."""
+    return ON and (flag if flag is not None else FOR_ALL)
 
 
 # ---- small helpers --------------------------------------------------------------------------------------------------

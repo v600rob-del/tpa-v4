@@ -117,7 +117,7 @@
       "url": "https://www.traffic.gov.scot/",
       "status": "Live",
       "logo": "/assets/credits/traffic-scotland.png",
-      "preview": "scotland"
+      "short": "Traffic Scotland"
     },
     {
       "layer": "Vessels",

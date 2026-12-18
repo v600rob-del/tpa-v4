@@ -109,7 +109,7 @@ class Scotland4_148_0(unittest.TestCase):
 
     def test_hq_passes_the_flag_and_keeps_answers_apart(self):
         q = 'west=-3.8&south=55.8&east=-3.2&north=56.15'
-        plain = self.jget(f'http://127.0.0.1:{self.port}/api/v4/components/road/snapshot?{q}')
+        plain = self.jget(f'http://127.0.0.1:{self.port}/api/v4/components/road/snapshot?{q}&scotland=0')   # 4.149.0: without
         scot = self.jget(f'http://127.0.0.1:{self.port}/api/v4/components/road/snapshot?{q}&scotland=1')
         self.assertFalse([e for e in plain['entities'] if e['id'].startswith('road:ts')])
         self.assertIn('road:tsb-8', [e['id'] for e in scot['entities']])
@@ -125,7 +125,7 @@ class Scotland4_148_0(unittest.TestCase):
         shots = Path(os.environ.get('TPA_TEST_SHOTS', tempfile.gettempdir()))
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True, executable_path=BROWSER, args=['--no-sandbox'])
-            for flag in ('', '?scotland=1'):
+            for flag in ('?scotland=0', ''):   # 4.149.0: for everyone; ?scotland=0 = without
                 page = browser.new_page(viewport={'width': 1440, 'height': 900})
                 errors = []
                 page.on('pageerror', lambda e: errors.append(str(e)))
@@ -133,11 +133,10 @@ class Scotland4_148_0(unittest.TestCase):
                 page.wait_for_selector('#tpa-welcome:not(.hidden)', timeout=8000); page.keyboard.press('Escape')
                 wait_until(page, 'typeof TPA_HQ_GOTO==="function"', 10)
                 page.evaluate('TPA_HQ_GOTO(-3.55,56.03,11)')
-                if not flag:
+                if flag:
                     time.sleep(4)
                     self.assertEqual(page.evaluate("document.querySelectorAll('.review-pin.road').length"), 0)
-                    page.evaluate("document.querySelector('[data-credits],#credits-button,.credits-link')?.click()")
-                    self.assertNotIn('Scottish roads', page.content())
+                    self.assertIn('Scottish roads', page.content(), '4.149.0: the credit is always listed')
                     self.assertEqual(errors, []); page.close(); continue
                 wait_until(page, "document.querySelectorAll('.review-pin.road').length>=4", 20)
                 labels = page.evaluate("[...document.querySelectorAll('.review-pin.road')].map(b=>b.getAttribute('aria-label')||'')")
