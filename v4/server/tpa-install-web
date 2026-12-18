@@ -12,7 +12,12 @@ git -C /opt/tpa/src fetch --quiet origin
 git -C /opt/tpa/src cat-file -e "$C^{commit}" || { echo "That version is not in the public TPA code."; exit 1; }
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 git -C /opt/tpa/src archive "$C" v4/web/public v4/server/Caddyfile | tar -x -C "$T"
-if ! ( set -a; . /etc/tpa/web.env; set +a; /usr/local/bin/caddy validate --config "$T/v4/server/Caddyfile" --adapter caddyfile ) >"$T/validate.txt" 2>&1; then
+# read web.env the way systemd does (values taken literally: the site password's hash has $ signs in it)
+load_env() { local line v; while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ "$line" =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
+    v="${BASH_REMATCH[2]}"; [[ "$v" == \"*\" ]] && v="${v:1:${#v}-2}"; export "${BASH_REMATCH[1]}=$v"
+  done < /etc/tpa/web.env; }
+if ! ( load_env; /usr/local/bin/caddy validate --config "$T/v4/server/Caddyfile" --adapter caddyfile ) >"$T/validate.txt" 2>&1; then
     echo "The new web rules did not pass Caddy's check - nothing was changed:"; tail -n 5 "$T/validate.txt"; exit 1
 fi
 echo "Web rules checked: OK"
