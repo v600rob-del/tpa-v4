@@ -123,7 +123,16 @@ class RoadScotland(unittest.TestCase):
         w = self.get('/details?id=' + quote('road:tsw-1'))
         rows = {r['label']: r['value'] for r in w['rows']}
         self.assertEqual(rows['Road surface'], '4.5°C · Wet')
-        self.assertEqual(rows['Wind'], '8 mph from the south x southeast')
+        self.assertEqual(rows['Wind'], '8 mph from the south by southeast')
+        # 0.6.1 (Rob 23:07, Halbeath: "text formatting is a bit pants"): no long address, no word cut, a short opening line
+        h = self.get('/details?id=' + quote('road:tsp-2'))
+        rows = {r['label']: r['value'] for r in h['rows']}
+        self.assertEqual(h['summary'], 'A Park and Ride site in Fife.')
+        self.assertEqual(rows['Website'], 'www.halbeath.org')
+        self.assertEqual(rows['Getting there'], 'The site is signed from the M90 and A92.')
+        self.assertLessEqual(len(rows['Facilities']), 120)
+        self.assertTrue(rows['Facilities'].endswith(' more'), rows['Facilities'])
+        self.assertNotIn('Poin', rows['Facilities'].replace('Points', ''))
 
     def test_scottish_camera_signs_without_pictures(self):
         c = self.get('/cameras/snapshot?west=-3.5&south=55.9&east=-3.4&north=56.0&scotland=1')

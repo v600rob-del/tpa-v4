@@ -41,7 +41,8 @@ from urllib.request import Request, urlopen
 
 import traffic_scotland as TS   # 0.6.0
 
-ENGINE_VERSION = '0.6.0'   # 0.6.0 (Rob 18 Dec 2026): Traffic Scotland - bridges, snow gates, road weather, Park and Ride,
+ENGINE_VERSION = '0.6.1'   # 0.6.1 (Rob 18 Dec 23:07 "text formatting is a bit pants"): Park and Ride boxes tidied (no long address or cut words), "south by south-east";
+# 0.6.0 (Rob 18 Dec 2026): Traffic Scotland - bridges, snow gates, road weather, Park and Ride,
 #   gritting routes, police travel warnings, Scottish camera signs (traffic_scotland.py); test address ?scotland=1 until Rob says
 COMPONENT = 'road'
 CONTRACT = '1.0'

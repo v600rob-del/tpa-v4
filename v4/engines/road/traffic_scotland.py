@@ -122,7 +122,28 @@ def deg(v) -> str:
 
 def words(v) -> str:
     s = clean(v, 40)
+    s = re.sub(r'\b x \b', ' by ', s, flags=re.I)        # 0.6.1: Traffic Scotland writes "South x Southeast" for south by south-east
     return '' if s.lower() in ('', 'not available', 'n/a', 'unknown', 'none') else s
+
+
+def fit(items: list, n=110) -> str:
+    """0.6.1 (Rob 18 Dec 23:07, a Park and Ride box: "text formatting is a bit pants"): a list that fits a box row
+    whole - never cut mid-word ("Vehicle Charging Poin"); what doesn't fit becomes "and 2 more"."""
+    out = []
+    for i, it in enumerate(items):
+        rest = len(items) - i - 1
+        tail = f' and {rest} more' if rest else ''
+        if len(', '.join(out + [it])) + len(tail) > n:
+            return ', '.join(out) + f' and {len(items) - i} more'
+        out.append(it)
+    return ', '.join(out)
+
+
+def first_sentence(text: str, n=120) -> str:
+    """0.6.1: the first whole sentence, if it is short enough for a box row; otherwise nothing."""
+    m = re.match(r'(.+?[.!?])(\s|$)', text or '')
+    s = m.group(1) if m else ''
+    return s if 10 <= len(s) <= n else ''
 
 
 def decode_polyline(text: str) -> list:
@@ -261,7 +282,7 @@ def read_parkride(items):
             'name': clean(p.get('parkAndRideName'), 60) or 'Park and Ride', 'lat': at[0], 'lon': at[1],
             'spaces': spaces if isinstance(spaces, int) and 0 < spaces < 100000 else None,
             'onward': clean(p.get('onwardTravelTypeName'), 40), 'council': clean(p.get('localAuthorityName'), 40),
-            'facilities': [f for f in facilities if f][:12], 'about': clean(p.get('description'), 240),
+            'facilities': [f for f in facilities if f][:16], 'about': clean(p.get('description'), 400),
             'link': link[:200] if re.fullmatch(r'https?://[A-Za-z0-9.-]+(/[^\s<>"]*)?', link) else ''}
     return out
 
@@ -600,13 +621,13 @@ def details(eid: str) -> dict | None:
         if p['onward']:
             rows.append({'label': 'Onward travel', 'value': p['onward']})
         if p['facilities']:
-            rows.append({'label': 'Facilities', 'value': ', '.join(p['facilities'])})
-        if p['council']:
-            rows.append({'label': 'Council', 'value': p['council'], 'more': True})
-        if p['link']:
-            rows.append({'label': 'Website', 'value': p['link'], 'more': True})
+            rows.append({'label': 'Facilities', 'value': fit(p['facilities'])})
+        if first_sentence(p['about']):      # 0.6.1: one short sentence, not a paragraph cut mid-word
+            rows.append({'label': 'Getting there', 'value': first_sentence(p['about']), 'more': True})
+        if p['link']:                       # 0.6.1: the website's name only (a long address stretched the box)
+            rows.append({'label': 'Website', 'value': re.sub(r'^https?://', '', p['link']).split('/')[0][:60], 'more': True})
         rows.append(SOURCE)
-        return {'id': eid, 'summary': p['about'][:200] or 'A Park and Ride site.', 'rows': rows}
+        return {'id': eid, 'summary': 'A Park and Ride site' + (f" in {p['council']}." if p['council'] else '.'), 'rows': rows}
     if plans:
         q, now_on = grit_now(plans)
         if q['start'] or q['end']:
