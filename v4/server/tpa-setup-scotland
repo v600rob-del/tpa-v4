@@ -1,0 +1,175 @@
+#!/bin/bash
+# sudo bash tpa-setup-scotland   (Traffic Scotland, Rob 18 Dec 2026: "i want the live cameras the same as london")
+# 1. Types (hidden) ONLY the Traffic Scotland Public Restricted API Client ID and Client Key into /etc/tpa/road.env
+#    (the road layer's own key file). Nothing else in that file is changed; no layer is restarted.
+# 2. Looks (read-only) at every Traffic Scotland endpoint once, a second apart (28 small requests), and prints what each
+#    one holds, so the map layers can be built to match. Takes about a minute and shows its progress.
+# The ID and key are never shown, logged or sent anywhere except to Traffic Scotland.
+# Run it again any time: press Enter to keep what is already saved.
+set -euo pipefail
+umask 077
+[[ $EUID -eq 0 ]] || { echo "Please run it with sudo in front." >&2; exit 2; }
+DIR=/etc/tpa
+FILE=road.env
+install -d -m 0700 "$DIR"
+[[ -f "$DIR/$FILE" ]] || { : > "$DIR/$FILE"; chmod 600 "$DIR/$FILE"; }
+
+have() { grep -q "^$1=" "$DIR/$FILE"; }
+ask_secret() {
+    local value=""
+    IFS= read -rs -p "$1: " value || true
+    echo >&2
+    printf '%s' "$value"
+}
+save() {   # name value
+    local tmp
+    tmp="$(mktemp "$DIR/.tmp.XXXXXX")"
+    { grep -v "^$1=" "$DIR/$FILE" || true; printf '%s="%s"\n' "$1" "$2"; } > "$tmp"
+    chmod 600 "$tmp"; mv "$tmp" "$DIR/$FILE"
+}
+one() {    # name prompt
+    local value
+    if have "$1"; then echo "  Already saved. Press Enter to keep it, or paste a new one."; fi
+    value="$(ask_secret "  $2")"
+    value="${value#"${value%%[![:space:]]*}"}"; value="${value%"${value##*[![:space:]]}"}"
+    if [[ -n "$value" ]]; then
+        [[ "$value" =~ ^[A-Za-z0-9._~+/=:-]+$ ]] || { echo "  That doesn't look right (odd characters) - not saved." >&2; exit 1; }
+        save "$1" "$value"; echo "  Saved."
+    elif have "$1"; then echo "  Kept the saved one."
+    else echo "  Nothing saved - stopping here."; exit 0
+    fi
+}
+
+echo "================================================================"
+echo "  Traffic Scotland - Public Restricted API"
+echo "  (both are on developer.trafficscotland.org > Public Restricted API > API Credentials)"
+echo "  They are hidden: you will see nothing at all while you paste. That is normal."
+echo "================================================================"
+one TPA_TS_CLIENT_ID  "Client ID"
+one TPA_TS_CLIENT_KEY "Client Key"
+echo
+echo "Looking at each Traffic Scotland feed once (28 small requests, about a minute)..."
+python3 - "$DIR/$FILE" <<'PY'
+import base64, json, sys, time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+vals = {}
+for line in open(sys.argv[1]):
+    k, _, v = line.strip().partition('=')
+    if k in ('TPA_TS_CLIENT_ID', 'TPA_TS_CLIENT_KEY'):
+        vals[k] = v.strip().strip('"')
+auth = 'Basic ' + base64.b64encode((vals.get('TPA_TS_CLIENT_ID', '') + ':' + vals.get('TPA_TS_CLIENT_KEY', '')).encode()).decode()
+BASE = 'https://public-api.trafficscotland.org/rest/1.0/'
+UA = 'TPA-live-map/setup-scotland (https://tpalive.co.uk; tpaprojectuk@gmail.com)'
+# the ones the map will use most get a longer example
+BIG = {'incident', 'roadwork', 'plannedroadwork', 'liveeyeviewcamera', 'liveeyeviewcameragroup', 'liveeyeviewroute',
+       'liveeyeviewroutecamera', 'weatherstation', 'weatherstationcamera', 'policetravelwarningstage', 'weatheralert',
+       'bridgerestrictionforecast', 'bridgeresponsepoints', 'snowgateresponsepoints', 'parkandride', 'ptptreatmentstatus',
+       'ptproutesegment'}
+EPS = ['bridgeresponsepoints', 'bridgerestrictionforecast', 'incident', 'liveeyeviewcamera', 'liveeyeviewcameragroup',
+       'liveeyeviewroute', 'liveeyeviewroutecamera', 'parkandride', 'plannedroadwork', 'plannedroadworkaffecteddays',
+       'policetravelwarningstage', 'ptpoperatingcompanytreatmentplan', 'ptpregion', 'ptproutecategory', 'ptproutesegment',
+       'ptptreatmentplan', 'ptptreatmentplanspreadratedetails', 'ptptreatmentstatus', 'roadwork', 'roadworkaffecteddays',
+       'snowgateresponsepoints', 'weatheralert', 'weatheralertarea', 'weatheralertwarningtype', 'weatheralertwhattoexpect',
+       'weatherregion', 'weatherstation', 'weatherstationcamera']
+out, urls = [], []
+
+
+def items_of(d):
+    if isinstance(d, list):
+        return d, ''
+    if isinstance(d, dict):
+        for k, v in d.items():
+            if isinstance(v, list):
+                return v, k
+    return [d], ''
+
+
+def find_urls(x):
+    if isinstance(x, str):
+        if x.startswith('http') or x.startswith('//') or x.lower().endswith(('.jpg', '.jpeg', '.png', '.mp4', '.m3u8')):
+            urls.append(x)
+    elif isinstance(x, dict):
+        for v in x.values():
+            find_urls(v)
+    elif isinstance(x, list):
+        for v in x[:3]:
+            find_urls(v)
+
+
+def short(x, n):
+    s = json.dumps(x, separators=(',', ':'), ensure_ascii=False)
+    return s if len(s) <= n else s[:n] + '...'
+
+
+for i, ep in enumerate(EPS, 1):
+    print(f'  {i:2d} of {len(EPS)}: {ep}', flush=True)
+    t0 = time.time()
+    try:
+        req = Request(BASE + ep, headers={'Authorization': auth, 'Accept': 'application/json', 'User-Agent': UA})
+        with urlopen(req, timeout=40) as r:
+            raw = r.read(30_000_000)
+            h = r.headers
+        secs = time.time() - t0
+        extra = ' '.join(f'{k}={h[k]}' for k in h.keys() if k.lower() in ('cache-control', 'etag', 'last-modified', 'expires')
+                         or 'ratelimit' in k.lower() or 'rate-limit' in k.lower())
+        head = f'{ep}: OK {len(raw)//1024} KB in {secs:.1f}s type={h.get("Content-Type","?")} {extra}'.rstrip()
+        try:
+            data = json.loads(raw.decode('utf-8-sig'))
+        except ValueError:
+            out.append(head + '\n   not JSON, starts: ' + raw[:400].decode('utf-8', 'replace').replace('\n', ' '))
+            continue
+        items, wrap = items_of(data)
+        keys = []
+        for it in items[:60]:
+            if isinstance(it, dict):
+                for k in it:
+                    if k not in keys:
+                        keys.append(k)
+        top = '' if isinstance(data, list) else ' top=' + ','.join(list(data)[:12]) if isinstance(data, dict) else ''
+        lines = [head + f'\n   items={len(items)}' + (f' (in "{wrap}")' if wrap else '') + top, '   fields=' + ','.join(keys)[:700]]
+        if items:
+            lines.append('   example=' + short(items[0], 1600 if ep in BIG else 350))
+            if ep in BIG and len(items) > 1:
+                lines.append('   2nd=' + short(items[len(items) // 2], 900))
+        if ep.startswith(('liveeyeview', 'weatherstationcamera')):
+            find_urls(items[:3])
+        out.append('\n'.join(lines))
+    except HTTPError as e:
+        body = ''
+        try:
+            body = e.read(300).decode('utf-8', 'replace').replace('\n', ' ')
+        except Exception:
+            pass
+        out.append(f'{ep}: HTTP {e.code} {body}')
+        if e.code in (401, 403) and i == 1:
+            out.append('Traffic Scotland did not accept the ID and key - run this again and paste them carefully.')
+            break
+    except (URLError, OSError) as e:
+        out.append(f'{ep}: could not reach ({type(e).__name__})')
+    time.sleep(1)
+
+# can a visitor's browser load a camera picture straight from Traffic Scotland (no key)?
+for u in list(dict.fromkeys(urls))[:3]:
+    full = 'https:' + u if u.startswith('//') else u
+    if not full.startswith('http'):
+        out.append(f'picture test: {u[:120]} (not a web address)')
+        continue
+    try:
+        with urlopen(Request(full, headers={'User-Agent': UA}), timeout=20) as r:
+            raw = r.read(3_000_000)
+            out.append(f'picture test (no key): {full[:160]} -> OK {r.headers.get("Content-Type","?")} {len(raw)//1024} KB '
+                       f'cache={r.headers.get("Cache-Control","-")} cors={r.headers.get("Access-Control-Allow-Origin","-")}')
+    except HTTPError as e:
+        out.append(f'picture test (no key): {full[:160]} -> HTTP {e.code}')
+    except (URLError, OSError) as e:
+        out.append(f'picture test (no key): {full[:160]} -> {type(e).__name__}')
+    time.sleep(1)
+
+print()
+print('================ COPY FROM HERE ================')
+print('Traffic Scotland feeds, ' + time.strftime('%d %b %Y %H:%M'))
+print('\n'.join(out))
+print('================ COPY TO HERE ==================')
+PY
