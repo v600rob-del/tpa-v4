@@ -28,11 +28,17 @@
 	# kit 4.66 (rail 1.6.0, Rob 16 Nov 2026 07:25 "let's proceed"): ready-made train files, written by the train engine every
 	# 10 s into /run/tpa-rail-tiles/rail (in memory), handed out the same way. Caddy tries the longer path first.
 	# kit 4.68: the privacy page and share picture on the test site too (same files as the public site)
-	@public path /robots.txt /sitemap.xml /privacy /privacy.html /help /help.html /share.jpg /404.html
+	@public path /robots.txt /sitemap.xml /privacy /privacy.html /help /help.html /share.jpg /404.html /trains /trains.html /buses /buses.html /flights /flights.html /ships /ships.html /traffic /traffic.html /scotland /scotland.html /pictures/*
 	handle @public {
 		root * /opt/tpa/public
 		rewrite /privacy /privacy.html
 		rewrite /help /help.html
+		rewrite /trains /trains.html
+		rewrite /buses /buses.html
+		rewrite /flights /flights.html
+		rewrite /ships /ships.html
+		rewrite /traffic /traffic.html
+		rewrite /scotland /scotland.html
 		file_server
 	}
 	handle_path /tiles/rail/* {
@@ -81,11 +87,17 @@ tpalive.co.uk {
 	}
 	redir @testq / 302
 	# privacy page, share picture, robots file and sitemap (search engines)
-	@public path /robots.txt /sitemap.xml /privacy /privacy.html /help /help.html /share.jpg /404.html
+	@public path /robots.txt /sitemap.xml /privacy /privacy.html /help /help.html /share.jpg /404.html /trains /trains.html /buses /buses.html /flights /flights.html /ships /ships.html /traffic /traffic.html /scotland /scotland.html /pictures/*
 	handle @public {
 		root * /opt/tpa/public
 		rewrite /privacy /privacy.html
 		rewrite /help /help.html
+		rewrite /trains /trains.html
+		rewrite /buses /buses.html
+		rewrite /flights /flights.html
+		rewrite /ships /ships.html
+		rewrite /traffic /traffic.html
+		rewrite /scotland /scotland.html
 		file_server
 	}
 	handle_path /tiles/rail/* {

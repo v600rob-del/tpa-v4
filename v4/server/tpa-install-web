@@ -1,0 +1,30 @@
+#!/bin/bash
+# sudo bash tpa-install-web <commit>   (Rob 18 Dec 2026: the search pages - trains, buses, flights, ships, traffic, Scotland)
+# Puts ONLY the public web pages (help, privacy, search pages, their pictures, sitemap) and the web front door's rules
+# (Caddyfile) from that version in place, after checking the rules with Caddy itself. No map layer is touched or
+# restarted; only the web front door restarts (a second or two). Prints COPY markers.
+set -euo pipefail
+[[ $EUID -eq 0 ]] || { echo "Please run it with sudo in front." >&2; exit 2; }
+C="${1:-}"
+[[ "$C" =~ ^[0-9a-f]{40}$ ]] || { echo "usage: sudo bash tpa-install-web <40-character commit>" >&2; exit 2; }
+echo "================ COPY FROM HERE ================"
+git -C /opt/tpa/src fetch --quiet origin
+git -C /opt/tpa/src cat-file -e "$C^{commit}" || { echo "That version is not in the public TPA code."; exit 1; }
+T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+git -C /opt/tpa/src archive "$C" v4/web/public v4/server/Caddyfile | tar -x -C "$T"
+if ! ( set -a; . /etc/tpa/web.env; set +a; /usr/local/bin/caddy validate --config "$T/v4/server/Caddyfile" --adapter caddyfile ) >"$T/validate.txt" 2>&1; then
+    echo "The new web rules did not pass Caddy's check - nothing was changed:"; tail -n 5 "$T/validate.txt"; exit 1
+fi
+echo "Web rules checked: OK"
+cp /etc/tpa-web/Caddyfile /etc/tpa-web/Caddyfile.before-$(date +%Y%m%d%H%M)      # the way back
+rm -rf /opt/tpa/public.new && cp -r "$T/v4/web/public" /opt/tpa/public.new && chmod -R a+rX /opt/tpa/public.new
+rm -rf /opt/tpa/public.old && mv /opt/tpa/public /opt/tpa/public.old && mv /opt/tpa/public.new /opt/tpa/public
+install -m 0644 "$T/v4/server/Caddyfile" /etc/tpa-web/Caddyfile
+systemctl restart tpa-web
+sleep 3
+echo "Pages now (each should say 200):"
+for p in /trains /buses /flights /ships /traffic /scotland /help /sitemap.xml /pictures/trains-london.webp /pictures/scotland-kincardine.jpg; do
+    printf '  %-34s %s\n' "$p" "$(curl -s -o /dev/null -w '%{http_code}' "https://tpalive.co.uk$p?check=$RANDOM")"
+done
+printf '  %-34s %s\n' "/ (the map)" "$(curl -s -o /dev/null -w '%{http_code}' "https://tpalive.co.uk/?check=$RANDOM")"
+echo "================ COPY TO HERE =================="
