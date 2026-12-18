@@ -84,6 +84,9 @@ const STRIP_ON=UNITS_ON;
 // labelled as the type, never passed off as the ship), a real photo when the ship has its own folder on Wikimedia Commons,
 // and a plain link to Flickr's own search for the ship's name (Rob's ticks: ships and trains).
 const SHIPS_PREVIEW=!KIDS&&new URLSearchParams(location.search).get('ships')==='1';
+// 4.148.0 (Rob 18 Dec 2026, Traffic Scotland): on the test address ?scotland=1 the Road traffic layer adds Scotland's bridges,
+// snow gates, road weather, Park and Ride, gritting routes and police travel warnings, and Scottish camera signs show
+const SCOT_ON=!KIDS&&new URLSearchParams(location.search).get('scotland')==='1';
 // 4.145.0 (Rob 11 Dec 2026 23:27): historic ships on the test address ?historic=1; 4.146.0 (Rob 23:52 "happy"): for
 // everyone (?historic=0 = without them)
 const HISTORIC_ON=!KIDS&&new URLSearchParams(location.search).get('historic')!=='0';
@@ -255,6 +258,7 @@ function pinScale(z){return (KIDS?1.6:1)*(z<11.5?0.5:z<12.5?0.56:z<13.5?0.64:z<1
 function syncView(){if(map){let c=map.getCenter();state.lon=c.lng;state.lat=c.lat;state.z=map.getZoom();}
   const ps=String(pinScale(state.z));if(markerLayer.style.getPropertyValue('--pin-s')!==ps)markerLayer.style.setProperty('--pin-s',ps);paint();}
 function gotoPlace(lon,lat,z,label){stopFollow();if(map)map.setView([lat,lon],z,{animate:false});state.lon=lon;state.lat=lat;state.z=z;selected.classList.add('hidden');state.selected=null;$('map-place').textContent=(label||'SELECTED LOCATION').toUpperCase();$('sidebar').classList.remove('open');paint();}
+window.TPA_HQ_GOTO=(lon,lat,z)=>gotoPlace(lon,lat,z,'Test view');   // 4.148.0: tests only (move the map to a place)
 // 4.76.0 (Rob 18 Nov 03:47: at night the Beverley start view was empty - "i cant find anything on the map"; he chose
 // "Whole of Britain"): on the real site visitors start on the whole UK (town bubbles everywhere, planes overhead), and Home
 // goes back there. START_UK comes from the server (data-start="uk") for tpalive.co.uk and the test site only.
@@ -598,6 +602,20 @@ const ROAD_ART={
   'lane-closed':TRI+'<path d="M12.6 23V15.6l2.8-3M19.4 23V12.6" stroke="#111" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
   hazard:TRI+'<path d="M16 12.4v6.4" stroke="#111" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="22.2" r="1.4" fill="#111"/>',
   closed:'<circle cx="16" cy="16" r="14" fill="#c8102e"/><circle cx="16" cy="16" r="9.4" fill="#fff"/>'};
+// 4.148.0 (Rob 18 Dec 2026): Traffic Scotland's items, TPA's own drawings in the same road-sign style - a square sign
+// whose colour says the status (green open, amber restricted, red closed)
+{const SQ=c=>'<rect x="1.5" y="1.5" width="29" height="29" rx="5" fill="'+c+'" stroke="#fff" stroke-width="1.6"/>';
+ const BRIDGE='<path d="M5 20.5h22M9 20.5V11M23 20.5V11M9 11.6q7 8.4 14 0M5 24.2q2.2-1.6 4.4 0t4.4 0 4.4 0 4.4 0 4.4 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+ const FLAKE='<path d="M16 6.2v8.4M12.4 8.3l7.2 4.2M19.6 8.3l-7.2 4.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>';
+ const GATE=(stripe)=>'<rect x="5" y="17.2" width="22" height="5.4" rx="1.2" fill="#fff"/><path d="M9 17.2l-2.6 5.4M14.4 17.2l-2.6 5.4M19.8 17.2l-2.6 5.4M25.2 17.2l-2.6 5.4" stroke="'+stripe+'" stroke-width="2.2"/><path d="M7 22.6v3.6M25 22.6v3.6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>';
+ const THERMO=(c)=>'<circle cx="16" cy="16" r="14" fill="'+c+'" stroke="#fff" stroke-width="1.6"/><path d="M16 7.4v10.6" stroke="#fff" stroke-width="4.2" stroke-linecap="round"/><circle cx="16" cy="21.2" r="4" fill="#fff"/><path d="M16 11v8.4" stroke="'+c+'" stroke-width="1.6" stroke-linecap="round"/><circle cx="16" cy="21.2" r="2.2" fill="'+c+'"/>';
+ Object.assign(ROAD_ART,{
+  'bridge-open':SQ('#2e8540')+BRIDGE,'bridge-restricted':SQ('#d98c00')+BRIDGE,'bridge-closed':SQ('#c8102e')+BRIDGE,
+  'snowgate-open':SQ('#2e8540')+FLAKE+GATE('#2e8540'),'snowgate-closed':SQ('#c8102e')+FLAKE+GATE('#c8102e'),
+  weather:THERMO('#3d6fa8'),'weather-icy':THERMO('#2aa7d6')+'<path d="M24.6 4.8v5.6M22.2 6.2l4.8 2.8M27 6.2l-4.8 2.8" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/>',
+  parkride:SQ('#1d5fb4')+'<text x="12.4" y="22.6" font-family="Arial,sans-serif" font-weight="700" font-size="17" text-anchor="middle" fill="#fff">P</text><text x="23" y="16.4" font-family="Arial,sans-serif" font-weight="700" font-size="7.4" text-anchor="middle" fill="#fff">&amp;</text><text x="23" y="24.4" font-family="Arial,sans-serif" font-weight="700" font-size="8.6" text-anchor="middle" fill="#fff">R</text>',
+  gritting:SQ('#e07b00')+'<path d="M4.6 20.6v-6.4h11v-3.6h5.8l3.4 4.4v5.6z" fill="#fff"/><circle cx="9" cy="22" r="2" fill="#fff" stroke="#e07b00" stroke-width="1"/><circle cx="21" cy="22" r="2" fill="#fff" stroke="#e07b00" stroke-width="1"/><path d="M19 12.2h2l2 2.6h-4z" fill="#e07b00"/><circle cx="3.6" cy="25.6" r=".9" fill="#fff"/><circle cx="6.4" cy="26.6" r=".9" fill="#fff"/><circle cx="4.2" cy="28" r=".8" fill="#fff"/>'});}
+const TS_VARIANT=/^(bridge-|snowgate-|weather|parkride$|gritting$)/;
 // 4.130.0: a traffic camera's pin - a blue road sign with a white camera (looking the way it faces is in its box)
 const CAM_ART='<rect x="1.5" y="1.5" width="29" height="29" rx="5" fill="#1d5fb4" stroke="#fff" stroke-width="1.6"/><path d="M7 10.4h12.4l4 2.4v3.4l-4 2.4H7a1 1 0 0 1-1-1v-6.2a1 1 0 0 1 1-1ZM10.4 18.8h2.4v3h5.6v2.4h-8z" fill="#fff"/><circle cx="9.4" cy="13.4" r="1.2" fill="#1d5fb4"/>';
 function carsOf(e){return Number.isInteger(e.cars)&&e.cars>0&&e.cars<=30?e.cars:0;}   // 4.132.0
@@ -678,6 +696,11 @@ window.TPA_HQ_SUMMARY_FACTS=summaryFacts;   // (checks only)
 // minutes), with Refresh and, where TfL has one, its short clip. Credited "Powered by TfL Open Data".
 const CAM_SRC=/^https:\/\/s3-eu-west-1\.amazonaws\.com\/jamcams\.tfl\.gov\.uk\/[0-9]{5}\.[0-9]{5}\.(jpg|mp4)$/;
 function cameraPicture(c){const box=document.createElement('div');box.className='detail-picture cameras real';
+  // 4.148.0: a Scottish camera - its picture needs Traffic Scotland's camera licence (applied for), so the box says so
+  if(c&&c.pending===true){box.classList.add('pending');const say=document.createElement('span');say.className='cam-msg';
+    say.textContent='Picture coming soon. We are waiting for Traffic Scotland to approve TPA showing their camera pictures.';
+    const bar=document.createElement('div');bar.className='cam-bar';const credit=document.createElement('span');credit.className='cam-credit';
+    credit.textContent='Camera: Traffic Scotland';bar.append(credit);box.append(say,bar);return box;}
   if(!c||!CAM_SRC.test(c.image||'')){box.hidden=true;return box;}
   const stamp=()=>'?t='+Math.floor(Date.now()/60000);   // at most one fresh copy a minute
   const img=document.createElement('img');img.alt='Latest picture from this traffic camera'+(c.view?', view: '+c.view:'');
@@ -1343,9 +1366,10 @@ function infoText(e,est){
   const seen=new Date(e.observedAt).toLocaleTimeString('en-GB',{hour12:false});
   if(!state.live[e.component])return e.component.toUpperCase()+' · '+e.quality.toUpperCase()+' · STATIC MOCK POSITION';
   // 4.40.0 (owner 11 Nov 13:43): roadworks and incidents do not move - "Reported position" read oddly
-  if(e.component==='road')return 'Checked at '+seen.slice(0,5)+' · live from TomTom';
+  if(e.component==='road')return 'Checked at '+seen.slice(0,5)+(TS_VARIANT.test(e.variant||'')?' · Traffic Scotland':' · live from TomTom');   // 4.148.0
   if(e.component==='stations')return 'Railway station'+(e.badge?' · code '+e.badge:'');   // 4.52.0
   if(e.component==='sea'&&e.variant==='historic')return 'Historic ship · stays in one place';   // 4.145.1
+  if(e.component==='cameras'&&e.variant==='tscam')return 'Traffic camera · picture coming soon';   // 4.148.0
   if(e.component==='cameras')return 'Traffic camera'+(e.variant==='jamcam-off'?' · not available just now':' · a new picture every few minutes');   // 4.130.0
   if(e.component==='stops')return 'Bus stop'+(e.badge?' '+e.badge:'')+' · live times where buses are seen';   // 4.53.0
   if(e.component==='busstations')return ({coach:'Coach station',interchange:'Interchange'}[e.variant]||'Bus station')+' · live times where buses are seen';   // 4.54.0
@@ -2226,7 +2250,22 @@ function speedPanel(){
   box.textContent=L1.join('\n');
 }
 setInterval(speedPanel,1000);
-function paint(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;drawFallback();markers();counts();syncOverlays();liveCredit();$('zoom-level').textContent='ZOOM '+state.z.toFixed(1);});}
+// 4.148.0 (Rob 18 Dec 2026): tonight's gritting routes, drawn under the signs - solid blue where gritting is under way,
+// dashed where it is planned. Only while Road traffic is on; redrawn only when a new road answer arrives.
+const ROAD_LINES={frame:null,layer:null,svg:null};
+function drawRoadLines(){
+  if(!map||!window.L||typeof L.polyline!=='function'||typeof L.layerGroup!=='function')return;
+  const f=state.frames.road,show=state.live.road&&state.visible.road&&!state.parked.road&&f&&f.lines&&f.lines.length?f:null;
+  if(show===ROAD_LINES.frame)return;ROAD_LINES.frame=show;
+  if(ROAD_LINES.layer){map.removeLayer(ROAD_LINES.layer);ROAD_LINES.layer=null;}
+  if(!show)return;
+  if(!map.getPane('tpa-road-lines')){const p=map.createPane('tpa-road-lines');p.style.zIndex='455';p.style.pointerEvents='none';}
+  if(!ROAD_LINES.svg&&typeof L.svg==='function')ROAD_LINES.svg=L.svg({pane:'tpa-road-lines'});   // like the plane trail: SVG, not the map's canvas
+  const g=L.layerGroup();
+  for(const ln of show.lines)g.addLayer(L.polyline(ln.pts.map(q=>[q[1],q[0]]),{pane:'tpa-road-lines',...(ROAD_LINES.svg?{renderer:ROAD_LINES.svg}:{}),color:'#1f6fd1',weight:4,opacity:ln.now?.9:.75,
+    dashArray:ln.now?null:'7 7',lineCap:'round',interactive:false,className:'grit-line'+(ln.now?' now':'')}));
+  g.addTo(map);ROAD_LINES.layer=g;}
+function paint(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;drawFallback();markers();counts();syncOverlays();drawRoadLines();liveCredit();$('zoom-level').textContent='ZOOM '+state.z.toFixed(1);});}
 function validNum(n){return typeof n==='number'&&Number.isFinite(n);}
 // 4.129.0: a plane's own reports just before this one (planes engine 0.17.0, asked with recent=1): [ms, lon, lat, m/s|null, heading|null]
 function checkRecent(r){return r.slice(-8).filter(x=>Array.isArray(x)&&Number.isInteger(x[0])&&validNum(x[1])&&Math.abs(x[1])<=180&&validNum(x[2])&&Math.abs(x[2])<=90)
@@ -2265,7 +2304,11 @@ const sl=id==='air'&&f.spotlight&&typeof f.spotlight==='object'?f.spotlight:null
 const spotlight=sl?{counts:Object.fromEntries(SPOT_GROUPS.map(g=>[g,Number.isInteger(sl.counts?.[g])&&sl.counts[g]>=0?Math.min(sl.counts[g],9999):0])),
   planes:(Array.isArray(sl.planes)?sl.planes:[]).filter(a=>a&&typeof a.id==='string'&&a.id.length<=128&&SPOT_GROUPS.includes(a.spot)&&validNum(a.lat)&&validNum(a.lon)&&Math.abs(a.lat)<=90&&Math.abs(a.lon)<=180).slice(0,40)
     .map(a=>({id:a.id,label:String(a.label||a.id).replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,80),spot:a.spot,why:String(a.why||'').replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,60),lat:a.lat,lon:a.lon,altFt:validNum(a.altFt)?a.altFt:null}))}:null;
-return {component:id,health:f.health==='ready'&&Date.parse(f.expiresAt)<serverNow()?'stale':f.health,entities,attribution:f.attribution,notice,overlay,pollMs,groupStacks:f.groupStacks===true,scheduled:f.scheduled===true,noticeDetail,alerts,spotlight};}
+// 4.148.0 (road 0.6.0): lines a road layer may draw (Traffic Scotland's gritting routes): [lon, lat] points, checked
+const lines=id==='road'&&Array.isArray(f.lines)?f.lines.filter(l=>l&&typeof l.id==='string'&&l.id.length<=80&&l.kind==='gritting'&&Array.isArray(l.pts)&&l.pts.length>=2)
+  .slice(0,300).map(l=>({id:l.id,kind:l.kind,now:l.now===true,pts:l.pts.slice(0,400).filter(q=>Array.isArray(q)&&q.length===2&&validNum(q[0])&&validNum(q[1])&&Math.abs(q[0])<=180&&Math.abs(q[1])<=90)}))
+  .filter(l=>l.pts.length>=2):[];
+return {component:id,health:f.health==='ready'&&Date.parse(f.expiresAt)<serverNow()?'stale':f.health,entities,attribution:f.attribution,notice,overlay,pollMs,groupStacks:f.groupStacks===true,scheduled:f.scheduled===true,noticeDetail,alerts,spotlight,lines};}
 // 4.1.0 optional motion hint from an engine. HQ only does generic arithmetic with it
 // (straight-line "carry on at this speed" or "head for this point by this time");
 // anything malformed is ignored and the vehicle simply stays at its reported position.
@@ -2936,7 +2979,7 @@ function refetchLiveView(){clearTimeout(refetchTimer);refetchTimer=setTimeout(()
   // 4.47.0 (owner 11 Nov 20:02: "When i zoom out and back in, the roadworks that were there have to reload"): a layer that
   // draws a picture overlay AND map items (traffic: the flow colours plus roadworks signs) is asked again when the view
   // changes too. Before, only overlay-free layers were, so the signs waited for traffic's next 60-second check.
-  for(const id of IDS)if(state.live[id]&&!state.parked[id]&&(!state.frames[id]?.overlay||hasItems[id])&&(state.status[id]==='ready'||state.status[id]==='stale')){
+  for(const id of IDS)if(state.live[id]&&!state.parked[id]&&(!state.frames[id]?.overlay||hasItems[id]||(SCOT_ON&&id==='road'))&&(state.status[id]==='ready'||state.status[id]==='stale')){
     // 4.1.0: nothing to fetch if the last answer already covered this whole view.
     const b=fetchedBox[id];
     if(v&&b&&b.complete&&v.w>=b.w&&v.e<=b.e&&v.s>=b.s&&v.n<=b.n&&!(BUBBLE_SKIPPED[id]&&!bubbleLayer(id)))continue;
@@ -2996,7 +3039,7 @@ async function getComponent(id){
     if(id==='bus'&&BUS_TILES.on){try{raw=await busTileFrame();BUS_TILES.used=true;}catch(_){raw=null;BUS_TILES.used=false;}}
     // 4.65.0: trains the same way (rail 1.6.0); the old per-visitor answer stays as the way back (?railtiles=0, or files missing/old)
     if(id==='rail'&&RAIL_TILES.on){try{raw=await railTileFrame();RAIL_TILES.used=true;}catch(_){raw=null;RAIL_TILES.used=false;}}
-    const f=checkFrame(id,raw||await requestBounded(`/api/v4/components/${id}/snapshot?${viewQuery(id==='air'&&follow&&follow.comp==='air'?FOLLOW_AIR_DEG:0,id==='air'&&!WORLD_PLANES?AIR_UK_BOX:null)}${id==='air'&&WORLD_PLANES?'&world=1':''}${id==='air'&&PLANE_REPLAY&&Date.now()-airFramedAt>30000?'&recent=1':''}`,1200000,6000));   // 4.85.0, 4.129.0
+    const f=checkFrame(id,raw||await requestBounded(`/api/v4/components/${id}/snapshot?${viewQuery(id==='air'&&follow&&follow.comp==='air'?FOLLOW_AIR_DEG:0,id==='air'&&!WORLD_PLANES?AIR_UK_BOX:null)}${id==='air'&&WORLD_PLANES?'&world=1':''}${id==='air'&&PLANE_REPLAY&&Date.now()-airFramedAt>30000?'&recent=1':''}${SCOT_ON&&(id==='road'||id==='cameras')?'&scotland=1':''}`,1200000,6000));   // 4.85.0, 4.129.0, 4.148.0
     {const a=SPEED.ask[id]||(SPEED.ask[id]={n:0,sum:0,last:0});a.last=performance.now()-asked;a.n++;a.sum+=a.last;if(f.entities.length){speedMark(id+' shown');hasItems[id]=true;}}
     if(seq<(seqDone[id]||0))return;
     seqDone[id]=seq;
@@ -3352,10 +3395,15 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelect
 function buildCredits(list){
   const {back,card}=makeDialog('tpa-credits','Data sources & credits');
   const items=el('ul','credit-list');
-  for(const c of (Array.isArray(list)?list.slice(0,20):[])){
+  for(const c of (Array.isArray(list)?list.slice(0,24):[])){   // 4.148.0: 24 (was 20; Scottish roads made 20)
     const layer=str(c?.layer,40),text=str(c?.text,400);if(!layer||!text)continue;
     if(c?.kidsOnly===true&&!KIDS)continue;   // 4.21.2 (owner 5 Nov 20:17): Kids sounds credited only in Kids mode, where they play
-    const li=el('li','credit-item');li.append(el('strong','',layer));
+    if(c?.preview==='scotland'&&!SCOT_ON)continue;   // 4.148.0: a source still on the test address only
+    const li=el('li','credit-item');
+    // 4.148.0: a supplier's logo where their terms ask for it (Traffic Scotland), only TPA's own copy
+    const logo=typeof c?.logo==='string'&&/^\/assets\/credits\/[a-z0-9-]{1,40}\.png$/.test(c.logo)?c.logo:'';
+    if(logo){const img=el('img','credit-logo');img.src=logo;img.alt=layer+' logo';img.loading='lazy';img.decoding='async';li.append(img);}
+    li.append(el('strong','',layer));
     const status=str(c?.status,30);if(status)li.append(el('span','credit-status',status));
     li.append(el('p','',text));
     const url=safeLink(c?.url);if(url){const a=el('a','credit-link',url.replace(/^https:\/\//,'').replace(/\/$/,''));a.href=url;a.target='_blank';a.rel='noopener noreferrer';li.append(a);}
@@ -3443,6 +3491,7 @@ const shortCredit=Object.create(null);
 function liveCredit(){const box=$('map-credit');if(!box)return;
   const live=IDS.filter(id=>state.live[id]&&state.visible[id]&&!state.parked[id]&&(state.status[id]==='ready'||state.status[id]==='stale'))
     .map(id=>shortCredit[layerName(id)]).filter((c,i,all)=>c&&all.indexOf(c)===i);   // 4.54.0: each source once (bus stops and stations share theirs)
+  if(SCOT_ON&&IDS.some(id=>(id==='road'||id==='cameras')&&state.live[id]&&state.visible[id]&&/Traffic Scotland/.test(state.frames[id]?.attribution||'')))live.push('Traffic Scotland');   // 4.148.0
   const text=(satOn?'Satellite: Powered by Esri, Esri, Maxar, Earthstar Geographics · ':'')+'© OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors'+(live.length?' · Live data: '+live.join(' · '):'');   // 4.110.0
   if(box.textContent!==text){box.textContent=text;box.title=text;}
   // 4.66.0: the small credits button - the street map's credit, and TomTom's while the traffic is on the map

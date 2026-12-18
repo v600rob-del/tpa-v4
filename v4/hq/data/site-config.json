@@ -112,6 +112,14 @@
       "short": "TomTom"
     },
     {
+      "layer": "Scottish roads",
+      "text": "Bridges, snow gates, road weather stations, Park and Ride sites, gritting routes, Police Scotland travel warnings and Scottish traffic camera locations: Traffic Scotland. The data is owned by Transport Scotland and used with their permission through the Traffic Scotland Public (Restricted) API. Gritting routes are the planned routes, not where the gritters are right now.",
+      "url": "https://www.traffic.gov.scot/",
+      "status": "Live",
+      "logo": "/assets/credits/traffic-scotland.png",
+      "preview": "scotland"
+    },
+    {
       "layer": "Vessels",
       "text": "Ship positions and details from Open Waters AIS, which passes on ships heard by AISHub contributors and by its own volunteer receivers. Contains information from the Open Waters AIS volunteer database (ODbL 1.0). Data: AISHub contributors (aishub.net). Only ships near the UK coast and in UK ports are shown. Historic ships that stay in one place (HMS Belfast, Cutty Sark and others): Wikidata (CC0), checked against the National Historic Ships UK register (nationalhistoricships.org.uk); Tattershall Castle's position from OpenStreetMap.",
       "url": "https://openwaters.io/ais/",

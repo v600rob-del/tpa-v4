@@ -39,7 +39,10 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.5.1'
+import traffic_scotland as TS   # 0.6.0
+
+ENGINE_VERSION = '0.6.0'   # 0.6.0 (Rob 18 Dec 2026): Traffic Scotland - bridges, snow gates, road weather, Park and Ride,
+#   gritting routes, police travel warnings, Scottish camera signs (traffic_scotland.py); test address ?scotland=1 until Rob says
 COMPONENT = 'road'
 CONTRACT = '1.0'
 TOMTOM_TILE = 'https://api.tomtom.com/maps/orbis/traffic/flow/raster/tile/{z}/{x}/{y}'
@@ -646,6 +649,11 @@ def parse_view(query: str):
     return (s, w, n, e) if ok else None
 
 
+def scot_flag(query: str) -> bool:
+    """0.6.0: the page on the test address asks with scotland=1 (Traffic Scotland items) until they are for everyone."""
+    return re.search(r'(?:^|&)scotland=1(?:&|$)', query or '') is not None
+
+
 def when_text(stamp: str) -> str:
     try:
         t = datetime.fromisoformat(stamp.replace('Z', '+00:00'))
@@ -706,20 +714,31 @@ def health() -> tuple[str, str]:
     return 'ready', ''
 
 
-def snapshot(view=None) -> dict:
+def snapshot(view=None, scot=False) -> dict:
     now = time.time()
     h, notice = health()
     ents, inc_note, loading = inc_entities(view, now) if h != 'unavailable' else ([], '', False)
+    lines, warn = [], ''
+    if TS.wanted(scot):                     # 0.6.0: Traffic Scotland's items, whatever TomTom is doing
+        ts_ents, lines = TS.entities(view, now)
+        ents = ents + ts_ents
+        warn = TS.warning_notice(view)
+        if h == 'unavailable' and not KEY:
+            h, notice = 'ready', ''          # no TomTom key: Scotland's items still show
     frame = {'component': COMPONENT, 'contractVersion': CONTRACT, 'health': h,
              'observedAt': iso(now), 'receivedAt': iso(now), 'expiresAt': iso(now + 300),
-             'nextPollAfterMs': 2000 if loading else 60000, 'attribution': ATTRIBUTION, 'entities': ents,
+             'nextPollAfterMs': 2000 if loading else 60000,
+             'attribution': ATTRIBUTION + (' · ' + TS.ATTRIBUTION if TS.wanted(scot) and view and TS.in_scotland(view) else ''),
+             'entities': ents,
              'overlay': {'type': 'raster', 'tiles': f'/api/v4/components/{COMPONENT}/tiles/{{z}}/{{x}}/{{y}}.png',
                          'minZoom': MIN_ZOOM, 'maxZoom': MAX_ZOOM, 'opacity': 0.85, 'refreshSeconds': REFRESH_SECONDS,   # owner 31 Oct 22:29: every 10 minutes is plenty
                          'tileSize': TILE_SIZE,
                          'opacityByZoom': [[0, 0.85], [CITY_ZOOM, 0.6], [STREET_ZOOM, 0.5], [STREET_ZOOM + 1, 0.4]],
                          'hideColours': FREE_FLOW.get(STYLE, []), 'hideFromZoom': STREET_ZOOM, 'hideTolerance': 40}}
-    if notice or inc_note:
-        frame['notice'] = notice or inc_note
+    if lines:
+        frame['lines'] = lines              # 0.6.0: gritting routes
+    if warn or notice or inc_note:
+        frame['notice'] = warn or notice or inc_note    # 0.6.0: a Police Scotland travel warning comes first in Scotland
     return frame
 
 
@@ -823,25 +842,39 @@ def cam_entity(c: dict, now: float) -> dict:
                        'credit': 'TfL JamCam'}}
 
 
-def cam_snapshot(view=None) -> dict:
+def ts_cam_entity(c: dict, now: float) -> dict:
+    """0.6.0: a Scottish trunk-road camera. Its picture needs Traffic Scotland's separate Live Traffic Cameras licence
+    (applied for 6 Dec 2026), so until then the sign is shown and its box says the picture is coming."""
+    return {'id': 'cameras:' + c['id'], 'label': c['name'], 'variant': 'tscam', 'quality': 'observed', 'observedAt': iso(now),
+            'position': {'lon': c['lon'], 'lat': c['lat'], 'headingDeg': None}, 'camera': {'pending': True}}
+
+
+def cam_snapshot(view=None, scot=False) -> dict:
     now = time.time()
     h, notice = cam_health()
+    ts_on = TS.wanted(scot)
+    where = 'Traffic cameras: London and Scotland so far' if ts_on else 'Traffic cameras: London only so far'
     ents = []
-    if view is not None and h != 'unavailable':
+    if view is not None:
         s, w, n, e = view
         with LOCK:
-            inside = [c for c in CAMS.values() if s <= c['lat'] <= n and w <= c['lon'] <= e]
+            inside = [c for c in CAMS.values() if s <= c['lat'] <= n and w <= c['lon'] <= e] if h != 'unavailable' else []
+        scots = TS.cameras_in(view) if ts_on else []
+        if scots and h != 'ready':          # 0.6.0: Scotland's cameras don't depend on TfL answering
+            h, notice = 'ready', ''
         if n - s > CAM_SHOW_SPAN:
-            notice = notice or ('Zoom in to see traffic cameras' if inside or not CAMS else 'Traffic cameras: London only so far')
-        elif not inside and CAMS and not notice:
-            notice = 'Traffic cameras: London only so far'
+            notice = notice or ('Zoom in to see traffic cameras' if inside or scots or not CAMS else where)
+        elif not inside and not scots and not notice:
+            notice = where
         else:
             clat, clon = (s + n) / 2, (w + e) / 2
-            inside.sort(key=lambda c: (c['lat'] - clat) ** 2 + (c['lon'] - clon) ** 2)
-            ents = [cam_entity(c, now) for c in inside[:CAM_MAX_PER_VIEW]]
+            both = [(c, False) for c in inside] + [(c, True) for c in scots]
+            both.sort(key=lambda t: (t[0]['lat'] - clat) ** 2 + (t[0]['lon'] - clon) ** 2)
+            ents = [ts_cam_entity(c, now) if sc else cam_entity(c, now) for c, sc in both[:CAM_MAX_PER_VIEW]]
     frame = {'component': CAM_COMPONENT, 'contractVersion': CONTRACT, 'health': h,
              'observedAt': iso(now), 'receivedAt': iso(now), 'expiresAt': iso(now + 600),
-             'nextPollAfterMs': 120000, 'attribution': CAM_ATTRIBUTION, 'entities': ents}
+             'nextPollAfterMs': 120000, 'attribution': CAM_ATTRIBUTION + (' · Scotland: Traffic Scotland' if ts_on else ''),
+             'entities': ents}
     if notice:
         frame['notice'] = notice
     return frame
@@ -849,6 +882,21 @@ def cam_snapshot(view=None) -> dict:
 
 def cam_details(eid: str) -> dict:
     cid = eid[8:] if eid.startswith('cameras:') else eid
+    if cid.startswith('TS_'):                # 0.6.0: a Scottish camera (no picture yet)
+        c = TS.camera(cid)
+        if not c:
+            return {'rows': []}
+        rows = []                            # the box's picture panel says the picture is coming
+        if c['route']:
+            rows.append({'label': 'Route', 'value': c['route']})
+        if c['views']:
+            rows.append({'label': 'Looks', 'value': ' and '.join(c['views'])})
+        if c['area']:
+            rows.append({'label': 'Area', 'value': c['area'], 'more': True})
+        rows.append({'label': 'Source', 'value': 'Traffic Scotland (Transport Scotland)', 'more': True})
+        if c['number']:
+            rows.append({'label': 'Camera', 'value': c['number'], 'more': True})
+        return {'id': eid, 'rows': rows, 'camera': {'pending': True}}
     with LOCK:
         c = CAMS.get(cid)
     if not c:
@@ -897,6 +945,8 @@ class Handler(BaseHTTPRequestHandler):
         path = split.path
         if path == '/status':
             h, notice = health()
+            if h == 'unavailable' and TS.ON and not KEY:
+                h, notice = 'ready', ''       # 0.6.0: Traffic Scotland's items don't need TomTom
             with LOCK:
                 return self.json(200, {'component': COMPONENT, 'engine': 'tpa-road-engine', 'engineVersion': ENGINE_VERSION,
                                        'contractVersion': CONTRACT, 'live': True, 'health': h, 'notice': notice,
@@ -909,9 +959,10 @@ class Handler(BaseHTTPRequestHandler):
                                        'incidents': {'tilesThisRun': INC['requests'], 'lastError': INC['lastError'],
                                                      'tilesThisMonth': INC_USAGE['requests'] if INC_USAGE['month'] == month() else 0,
                                                      'monthlyBudget': INC_MONTHLY, 'known': len(INC_ITEMS),
-                                                     'pausedForSeconds': max(0, round(INC['pausedUntil'] - time.time()))}})
+                                                     'pausedForSeconds': max(0, round(INC['pausedUntil'] - time.time()))},
+                                       'trafficScotland': TS.status()})
         if path == '/snapshot':
-            return self.json(200, snapshot(parse_view(split.query)))
+            return self.json(200, snapshot(parse_view(split.query), scot_flag(split.query)))
         if path.startswith('/cameras/'):                 # 0.5.0: the traffic cameras layer
             from urllib.parse import parse_qs
             q = {k: v[0] for k, v in parse_qs(split.query).items()}
@@ -924,7 +975,7 @@ class Handler(BaseHTTPRequestHandler):
                                        'cameras': n, 'listRequestsThisRun': CAM['requests'], 'lastError': CAM['lastError'],
                                        'lastSuccessAt': iso(CAM['lastSuccessAt']) if CAM['lastSuccessAt'] else None})
             if path == '/cameras/snapshot':
-                return self.json(200, cam_snapshot(parse_view(split.query)))
+                return self.json(200, cam_snapshot(parse_view(split.query), scot_flag(split.query)))
             if path == '/cameras/details':
                 return self.json(200, cam_details(q.get('id', '')[:140]))
             if path == '/cameras/search':
@@ -937,7 +988,7 @@ class Handler(BaseHTTPRequestHandler):
                 if k == 'id':
                     from urllib.parse import unquote
                     want = unquote(v)[:140]
-            return self.json(200, inc_details(want))
+            return self.json(200, TS.details(want) or inc_details(want))   # 0.6.0: Traffic Scotland's signs first
         m = TILE_PATH.match(path)
         if m:
             z, x, y = (int(v) for v in m.groups())
@@ -962,6 +1013,7 @@ def main() -> None:
         threading.Thread(target=inc_worker, daemon=True).start()
     if CAM_LIST_URL:
         threading.Thread(target=cam_worker, daemon=True).start()   # 0.5.0
+    TS.start()                                                     # 0.6.0
     with ThreadingHTTPServer(('127.0.0.1', port), Handler) as server:
         print('=' * 60, flush=True)
         print(f'TPA ROAD TRAFFIC ENGINE {ENGINE_VERSION} on http://127.0.0.1:{port}/ (this PC only)', flush=True)
@@ -969,6 +1021,7 @@ def main() -> None:
         used = USAGE['requests'] if USAGE['month'] == month() else 0
         print(f'TomTom requests this month: {used} of safety limit {MONTHLY_CAP}', flush=True)
         print('Traffic cameras: ' + ('TfL JamCams' if CAM_LIST_URL else 'switched off'), flush=True)
+        print('Traffic Scotland: ' + (('for everyone' if TS.FOR_ALL else 'test address only (?scotland=1)') if TS.ON else 'not set up'), flush=True)
         print('Keep this window open. Close it to stop road traffic only.', flush=True)
         print('=' * 60, flush=True)
         server.serve_forever()
