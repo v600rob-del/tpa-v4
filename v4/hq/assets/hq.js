@@ -587,7 +587,8 @@ function turnFrame(t){turnRaf=0;
 // drawn here (no outside pictures): warning triangles for incidents, the red ring for a closed road.
 // 4.121.0 (Rob 3 Dec 11:58): ten more of his type pictures - H135, AW139, Merlin, KC-135, Voyager, P-8, Phenom, C-130, F-35, Viking
 const PLANE_PHOTOS=new Set(['lancaster','citationxls','h145','s92','aw169','aw189','challenger','learjet45','gulfstream','phenom300','pc12','da40','da42','a340','belugaxl','rc135','hunter','spitfire','hurricane','dakota','chipmunk','h135','aw139','merlin','kc135','voyager','p8','phenom','c130','f35','viking','chinook','a400m','c17','c5m','falcon900','a320','b737','b787','b777','a220','atr72','tutor','prefect','cessna','piper','typhoon','kingair','a330','a350','embraer','robinson','trainer',
-  'a380','b747','b767','apache','wildcat','twinotter','global','falcon','texan','l159','emer','gnd','twr']);   // 4.45.0: the fourth batch and airport vehicles   // 4.43.0
+  'a380','b747','b767','apache','wildcat','twinotter','global','falcon','texan','l159','emer','gnd','twr',
+  'b757','aw109','h175','erj145','a300f','crj','q400','saab340','s76','h160','dauphin','wedgetail','osprey','cn235','c295','nh90','gazelle','puma','blackhawk','an124','an26','belugast','pc21','pc9','tigermoth','harvard']);   // 4.150.0 (Rob 19 Dec 2026): 26 more   // 4.45.0: the fourth batch and airport vehicles   // 4.43.0
 // 4.43.0: when the type has no picture of its own, a typical picture of its kind, tagged as such; no kind known: a faded
 // airliner tagged "Type not known" (as for buses). Kinds without a picture yet show none.
 const PLANE_KIND_PHOTOS={airliner:['airliner','Typical airliner'],widebody:['widebody','Typical large airliner'],

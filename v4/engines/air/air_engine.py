@@ -39,7 +39,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
-ENGINE_VERSION = '0.17.1'
+ENGINE_VERSION = '0.17.2'   # 0.17.2 (Rob 19 Dec 2026 00:58): 26 more type pictures (757, AW109, H175, ERJ-145, A300, CRJ, Q400, Wedgetail, Osprey...), RC-135W and Wildcat codes
+#
 COMPONENT = 'air'
 CONTRACT = '1.0'
 ADSBLOL_POINT = 'https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}'
@@ -1713,7 +1714,7 @@ PHOTOS = {'a320': ('Airbus A320 family', ('A318', 'A319', 'A320', 'A321', 'A19N'
           'b747': ('Boeing 747', ('B741', 'B742', 'B743', 'B744', 'B748', 'B74S', 'B74F')),
           'b767': ('Boeing 767', ('B762', 'B763', 'B764')),
           'apache': ('Boeing AH-64 Apache', ('H64',)),
-          'wildcat': ('Leonardo Wildcat', ('LYNX',)),
+          'wildcat': ('Leonardo Wildcat', ('LYNX', 'WCAT')),   # 0.17.2: WCAT too
           'twinotter': ('De Havilland Canada Twin Otter', ('DHC6',)),
           'global': ('Bombardier Global', ('GLEX', 'GL5T', 'GL7T')),
           'falcon': ('Dassault Falcon 20', ('FA20',)),
@@ -1739,10 +1740,37 @@ PHOTOS = {'a320': ('Airbus A320 family', ('A318', 'A319', 'A320', 'A321', 'A19N'
           'phenom300': ('Embraer Phenom 300', ('E55P',)), 'pc12': ('Pilatus PC-12', ('PC12',)),
           'da40': ('Diamond DA40', ('DA40',)), 'da42': ('Diamond DA42 Twin Star', ('DA42',)),
           'a340': ('Airbus A340', ('A342', 'A343', 'A345', 'A346')), 'belugaxl': ('Airbus Beluga XL', ('A337',)),
-          'rc135': ('Boeing RC-135 Rivet Joint (RAF Airseeker)', ('R135', 'RC35')), 'hunter': ('Hawker Hunter', ('HUNT',)),
+          'rc135': ('Boeing RC-135 Rivet Joint (RAF Airseeker)', ('R135', 'RC35', 'W135')), 'hunter': ('Hawker Hunter', ('HUNT',)),
           'spitfire': ('Supermarine Spitfire', ('SPIT',)), 'hurricane': ('Hawker Hurricane', ('HURI',)),
           'dakota': ('Douglas Dakota (C-47)', ('DC3', 'C47')), 'chipmunk': ('De Havilland Chipmunk', ('DHC1',)),
-          'lancaster': ('Avro Lancaster', ('LANC',)), 'citationxls': ('Cessna Citation Excel / XLS', ('C56X',))}
+          'lancaster': ('Avro Lancaster', ('LANC',)), 'citationxls': ('Cessna Citation Excel / XLS', ('C56X',)),
+          # 0.17.2 (Rob 19 Dec 2026 00:58, made with ChatGPT from Claude's brief, the types seen most without a picture and the rare ones)
+          'b757': ('Boeing 757', ('B752', 'B753')),
+          'aw109': ('Leonardo AW109', ('A109',)),
+          'h175': ('Airbus H175', ('EC75',)),
+          'erj145': ('Embraer ERJ-135 / 145', ('E145', 'E135')),
+          'a300f': ('Airbus A300', ('A306', 'A30B')),
+          'crj': ('Bombardier CRJ', ('CRJ1', 'CRJ2', 'CRJ7', 'CRJ9', 'CRJX')),
+          'q400': ('De Havilland Dash 8 Q400', ('DH8D',)),
+          'saab340': ('Saab 340', ('SF34',)),
+          's76': ('Sikorsky S-76', ('S76',)),
+          'h160': ('Airbus H160', ('H160',)),
+          'dauphin': ('Airbus Dauphin', ('AS65', 'EC55')),
+          'wedgetail': ('Boeing E-7 Wedgetail', ('E737',)),
+          'osprey': ('Bell Boeing V-22 Osprey', ('V22',)),
+          'cn235': ('CASA CN-235', ('CN35',)),
+          'c295': ('Airbus C295', ('C295',)),
+          'nh90': ('NH Industries NH90', ('NH90',)),
+          'gazelle': ('Westland Gazelle', ('GAZL',)),
+          'puma': ('Westland Puma', ('PUMA', 'AS32')),
+          'blackhawk': ('Sikorsky UH-60 Black Hawk', ('H60',)),
+          'an124': ('Antonov An-124 Ruslan', ('A124',)),
+          'an26': ('Antonov An-26', ('AN26',)),
+          'belugast': ('Airbus Beluga', ('A3ST',)),
+          'pc21': ('Pilatus PC-21', ('PC21',)),
+          'pc9': ('Pilatus PC-9 / PC-7', ('PC9', 'PC7')),
+          'tigermoth': ('De Havilland Tiger Moth', ('DH82',)),
+          'harvard': ('North American Harvard', ('T6',))}
 VOYAGER_CODES = {'A332', 'A333', 'A330', 'MRTT'}   # 0.14.4: an A330 that is a military tanker (kind mil-tanker)
 PHOTO_BY_CODE = {code: key for key, (_name, codes) in PHOTOS.items() for code in codes}
 

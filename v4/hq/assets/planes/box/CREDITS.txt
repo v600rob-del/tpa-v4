@@ -4,3 +4,4 @@ OpenAI terms: the output belongs to the user. Sources (full size): v4/design/pla
 
 chinook, a400m, c17, c5m, falcon900: made by Rob Burnett (TPA), 19 Nov 2026.
 h145, s92, aw169, aw189, challenger, learjet45, gulfstream, phenom300, pc12, da40, da42, a340, belugaxl, rc135, hunter, spitfire, hurricane, dakota, chipmunk, lancaster, citationxls: made by Rob Burnett (TPA), 5 Dec 2026.
+b757, aw109, h175, erj145, a300f, crj, q400, saab340, s76, h160, dauphin, wedgetail, osprey, cn235, c295, nh90, gazelle, puma, blackhawk, an124, an26, belugast, pc21, pc9, tigermoth, harvard: made by Rob Burnett (TPA) with ChatGPT image generation, 19 Dec 2026 (framed and background cleaned to match by Claude).
